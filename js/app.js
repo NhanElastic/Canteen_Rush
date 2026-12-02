@@ -1,3 +1,4 @@
+
 (() => {
   "use strict";
   const C = window.CANTEEN_RUSH_CONFIG;
@@ -6,20 +7,29 @@
     audioContext: null, stream: null, source: null, processor: null,
     samples: new Float32Array(Math.round(C.sampleRate * C.windowSeconds)),
     writeIndex: 0, filled: 0, lastInference: 0, running: false,
+    inferenceBusy: false, lastGameAction: 0,
     session: null, labels: [], latest: null, mode: "game",
     game: { active:false, score:0, combo:0, mistakes:0, order:null, patience:3, patienceMax:3, lastTick:0, level:0 }
   };
 
   const GAME_MENU = [
+    { label:"banh_mi", spoken:"Bánh mì", emoji:"🥖", inMenu:true },
+    { label:"bun_cha", spoken:"Bún chả", emoji:"🍜", inMenu:true },
+    { label:"coca", spoken:"Coca", emoji:"🥤", inMenu:true },
     { label:"com_tam", spoken:"Cơm tấm", emoji:"🍱", inMenu:true },
-    { label:"bun_bo", spoken:"Bún bò", emoji:"🍜", inMenu:true },
-    { label:"tra_sua", spoken:"Trà sữa", emoji:"🧋", inMenu:true }
+    { label:"ga_ran", spoken:"Gà rán", emoji:"🍗", inMenu:true },
+    { label:"goi_cuon", spoken:"Gỏi cuốn", emoji:"🥬", inMenu:true },
+    { label:"mien_ga", spoken:"Miến gà", emoji:"🍜", inMenu:true },
+    { label:"nem_ran", spoken:"Nem rán", emoji:"🥟", inMenu:true },
+    { label:"pepsi", spoken:"Pepsi", emoji:"🥤", inMenu:true },
+    { label:"tra_da", spoken:"Trà đá", emoji:"🧋", inMenu:true }
   ];
   const OUTSIDE_MENU = [
     { label:"pho", spoken:"Phở bò", emoji:"🍲", inMenu:false },
-    { label:"banh_mi", spoken:"Bánh mì", emoji:"🥖", inMenu:false },
     { label:"ca_phe", spoken:"Cà phê sữa", emoji:"☕", inMenu:false },
-    { label:"bun_rieu", spoken:"Bún riêu", emoji:"🍲", inMenu:false }
+    { label:"bun_rieu", spoken:"Bún riêu", emoji:"🍲", inMenu:false },
+    { label:"hu_tieu", spoken:"Hủ tiếu", emoji:"🍜", inMenu:false },
+    { label:"banh_xeo", spoken:"Bánh xèo", emoji:"🥞", inMenu:false }
   ];
 
   function setText(id, value) { const el=$(id); if(el) el.textContent=value; }
@@ -52,8 +62,31 @@
         ort.InferenceSession.create(C.modelUrl,{executionProviders:["wasm"]})
       ]);
       if(!labelsResponse.ok) throw new Error(`Không tải được labels.json (${labelsResponse.status}).`);
+
       state.labels=readLabels(await labelsResponse.json());
+
+      if(state.labels.length!==12) {
+        throw new Error(`Model cần 12 labels nhưng labels.json có ${state.labels.length} labels.`);
+      }
+
+      const requiredLabels=[
+        ...GAME_MENU.map(x=>x.label),
+        C.rejectLabel,
+        C.unknownLabel
+      ];
+
+      const missingLabels=requiredLabels.filter(label=>!state.labels.includes(label));
+
+      if(missingLabels.length) {
+        throw new Error("Thiếu labels trong labels.json: "+missingLabels.join(", "));
+      }
+
+      if(session.inputNames.length!==1) {
+        throw new Error("Model cần đúng một input waveform.");
+      }
+
       state.session=session;
+
       setText("modelStatus","MODEL READY");
       setModelMessage(`Đã nạp ONNX · ${state.labels.length} lớp · ${session.inputNames[0]} → ${session.outputNames[0]}`);
       setText("testStatus","MODEL READY");
@@ -97,92 +130,37 @@
     return Math.sqrt(sum/samples.length);
   }
 
-  // Small radix-2 FFT used for STFT feature extraction.
-  function fft(re, im) {
-    const n=re.length;
-    for(let i=1,j=0;i<n;i++){
-      let bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit;
-      if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}
-    }
-    for(let len=2;len<=n;len<<=1){
-      const angle=-2*Math.PI/len, wr0=Math.cos(angle), wi0=Math.sin(angle);
-      for(let i=0;i<n;i+=len){
-        let wr=1,wi=0;
-        for(let j=0;j<len/2;j++){
-          const u=i+j,v=i+j+len/2;
-          const vr=re[v]*wr-im[v]*wi, vi=re[v]*wi+im[v]*wr;
-          re[v]=re[u]-vr; im[v]=im[u]-vi; re[u]+=vr; im[u]+=vi;
-          const nextWr=wr*wr0-wi*wi0; wi=wr*wi0+wi*wr0; wr=nextWr;
-        }
-      }
-    }
-  }
-  const hzToMel = hz => 2595*Math.log10(1+hz/700);
-  const melToHz = mel => 700*(Math.pow(10,mel/2595)-1);
-  let melFilters=null;
-  function buildMelFilters() {
-    if(melFilters) return melFilters;
-    const nBins=C.nFft/2+1, minMel=hzToMel(C.minFrequency), maxMel=hzToMel(C.maxFrequency);
-    const points=Array.from({length:C.melBands+2},(_,i)=>melToHz(minMel+(maxMel-minMel)*i/(C.melBands+1)));
-    melFilters=[];
-    for(let m=0;m<C.melBands;m++){
-      const left=points[m], center=points[m+1], right=points[m+2], weights=new Float32Array(nBins);
-      for(let k=0;k<nBins;k++){
-        const hz=k*C.sampleRate/C.nFft;
-        weights[k]=hz<left||hz>right?0:(hz<=center?(hz-left)/(center-left):(right-hz)/(right-center));
-      }
-      melFilters.push(weights);
-    }
-    return melFilters;
-  }
-  function logMel(wave) {
-    const frames=Math.floor((wave.length-C.nFft)/C.hopLength)+1;
-    const filters=buildMelFilters(), features=new Float32Array(C.melBands*frames);
-    const re=new Float64Array(C.nFft), im=new Float64Array(C.nFft);
-    const window=new Float32Array(C.winLength);
-    for(let i=0;i<C.winLength;i++) window[i]=0.5-0.5*Math.cos(2*Math.PI*i/(C.winLength-1));
-    for(let frame=0;frame<frames;frame++){
-      re.fill(0); im.fill(0);
-      const start=frame*C.hopLength;
-      for(let i=0;i<C.winLength;i++) re[i]=wave[start+i]*window[i];
-      fft(re,im);
-      const power=new Float32Array(C.nFft/2+1);
-      for(let k=0;k<power.length;k++) power[k]=(re[k]*re[k]+im[k]*im[k])/C.nFft;
-      for(let m=0;m<C.melBands;m++){
-        let energy=0; const filter=filters[m];
-        for(let k=0;k<power.length;k++) energy+=power[k]*filter[k];
-        features[m*frames+frame]=Math.log(Math.max(energy,1e-10));
-      }
-    }
-    // Per-example instance normalization.
-    let mean=0; for(const v of features) mean+=v; mean/=features.length;
-    let variance=0; for(const v of features) variance+=(v-mean)*(v-mean); variance/=features.length;
-    const std=Math.sqrt(variance+1e-5);
-    for(let i=0;i<features.length;i++) features[i]=(features[i]-mean)/std;
-    return {data:features,frames};
+  function softmax(logits) {
+    const max=Math.max(...logits);
+    const exps=logits.map(v=>Math.exp(v-max));
+    const total=exps.reduce((a,b)=>a+b,0);
+    return exps.map(v=>v/total);
   }
 
   async function infer(samples) {
     if(!state.session) return null;
-    const inputName=state.session.inputNames[0];
-    let tensor;
-    if(C.inputType==="raw_audio"){
-      tensor=new ort.Tensor("float32",samples,[1,samples.length]);
-    } else {
-      const mel=logMel(samples);
-      tensor=new ort.Tensor("float32",mel.data,[1,1,C.melBands,mel.frames]);
+
+    if(C.inputType!=="raw_audio") {
+      throw new Error("Model hiện tại chỉ hỗ trợ raw_audio input.");
     }
+
+    const inputName=state.session.inputNames[0];
+    const expectedSamples=Math.round(C.sampleRate*C.windowSeconds);
+
+    if(samples.length!==expectedSamples) {
+      throw new Error(`Waveform phải có ${expectedSamples} samples, hiện tại có ${samples.length}.`);
+    }
+
+    const tensor=new ort.Tensor("float32",samples,[1,expectedSamples]);
     const output=await state.session.run({[inputName]:tensor});
     const out=output[state.session.outputNames[0]].data;
-    const values=Array.from(out);
-    // Softmax is applied only if the exported output does not already sum to ~1.
-    const sum=values.reduce((a,b)=>a+b,0);
-    let probs=values;
-    if(values.some(v=>v<0||v>1)||Math.abs(sum-1)>0.03){
-      const max=Math.max(...values), exps=values.map(v=>Math.exp(v-max)), total=exps.reduce((a,b)=>a+b,0);
-      probs=exps.map(v=>v/total);
+
+    if(out.length!==state.labels.length) {
+      throw new Error(`Model trả về ${out.length} logits nhưng labels.json có ${state.labels.length} labels.`);
     }
-    return probs;
+
+    // Model DS-CNN xuất logits, vì vậy luôn áp dụng Softmax.
+    return softmax(Array.from(out));
   }
 
   function renderProbabilities(probs) {
@@ -201,11 +179,15 @@
   function updateDetection(probs) {
     const bestIndex=probs.indexOf(Math.max(...probs));
     const label=state.labels[bestIndex], confidence=probs[bestIndex]||0;
+
     state.latest={label,confidence,probs};
     setText("lastLabel",label||"—");
     setText("lastConfidence",`${(confidence*100).toFixed(1)}% confidence`);
     renderProbabilities(probs);
-    if(confidence>=C.confidenceThreshold && label!==C.noiseLabel) handleGameDetection(label,confidence);
+
+    if(confidence>=C.confidenceThreshold && label!==C.unknownLabel) {
+      handleGameDetection(label,confidence);
+    }
   }
 
   function chooseOrder() {
@@ -218,6 +200,7 @@
     if(!state.running){setText("gameMessage","Hãy bật microphone trước khi bắt đầu.");return;}
     const g=state.game;
     Object.assign(g,{active:true,score:0,combo:0,mistakes:0,level:0});
+    state.lastGameAction=0;
     setText("score","000");setText("combo","x0");setText("mistakes","0 / 3");
     setText("gameState","SHIFT IN PROGRESS");setText("gameMessage","Ca làm bắt đầu! Hãy hô đúng món khách yêu cầu.");
     $("startGame").disabled=true;$("endGame").disabled=false;
@@ -231,7 +214,7 @@
     g.patience=g.patienceMax;g.lastTick=performance.now();
     setText("customerAvatar",["🧑🏻","👩🏻","🧔🏻","👩🏽"][Math.floor(Math.random()*4)]);
     setText("orderText",g.order.spoken+"!");
-    setText("orderHint",g.order.inMenu?"MÓN CÓ TRONG THỰC ĐƠN":"MÓN NGOÀI THỰC ĐƠN · HÃY TỪ CHỐI");
+    setText("orderHint",g.order.inMenu?"MÓN CÓ TRONG THỰC ĐƠN":"MÓN NGOÀI THỰC ĐƠN · HÃY NÓI KHÔNG CÓ");
     updatePatience();
   }
   function updatePatience() {
@@ -250,13 +233,19 @@
   }
   function failOrder(message) {
     const g=state.game;g.order=null;g.combo=0;g.mistakes++;
+    state.lastGameAction=performance.now();
     setText("combo","x0");setText("mistakes",`${g.mistakes} / 3`);setText("gameMessage",message);
     if(g.mistakes>=3){endGame(true);return;}
     setTimeout(()=>{if(g.active)nextOrder();},650);
   }
   function handleGameDetection(label,confidence) {
     const g=state.game;if(!g.active||!g.order)return;
+
+    // Prevent the same continuous utterance from being counted multiple times.
+    if(performance.now()-state.lastGameAction<900)return;
+
     if(label===g.order.label || (!g.order.inMenu&&label===C.rejectLabel)){
+      state.lastGameAction=performance.now();
       g.combo++;g.score+=10+g.combo*2;
       setText("score",String(g.score).padStart(3,"0"));setText("combo","x"+g.combo);
       setText("gameMessage",`Chính xác! ${g.order.inMenu?"Đã nhận đơn":"Đã từ chối món ngoài menu"} · ${(confidence*100).toFixed(1)}%`);
@@ -282,7 +271,7 @@
       await state.audioContext.resume();
       state.source=state.audioContext.createMediaStreamSource(state.stream);
       state.processor=state.audioContext.createScriptProcessor(4096,1,1);
-      state.samples.fill(0);state.writeIndex=0;state.filled=0;state.lastInference=0;state.running=true;
+      state.samples.fill(0);state.writeIndex=0;state.filled=0;state.lastInference=0;state.inferenceBusy=false;state.running=true;
       state.processor.onaudioprocess=async event=>{
         if(!state.running)return;
         const input=event.inputBuffer.getChannelData(0);
@@ -292,15 +281,18 @@
         $("rmsBar").style.width=Math.min(100,level*2500)+"%";
         $("micOrb").classList.toggle("listening",level>C.rmsThreshold);
         const now=performance.now();
-        if(now-state.lastInference<C.inferenceEveryMs||state.filled<state.samples.length)return;
+        if(state.inferenceBusy||now-state.lastInference<C.inferenceEveryMs||state.filled<state.samples.length)return;
         state.lastInference=now;
         const windowSamples=getWindow();
         if(!windowSamples)return;
         if(rms(windowSamples)<C.rmsThreshold)return;
+
+        state.inferenceBusy=true;
         try{
           const probs=await infer(windowSamples);
           if(probs)updateDetection(probs);
         }catch(err){console.error("Inference error:",err);setText("gameMessage","Lỗi inference: "+err.message);}
+        finally{state.inferenceBusy=false;}
       };
       state.source.connect(state.processor);
       state.processor.connect(state.audioContext.destination);
@@ -316,6 +308,7 @@
   }
   function stopMicrophone() {
     state.running=false;
+    state.inferenceBusy=false;
     if(state.processor){state.processor.disconnect();state.processor.onaudioprocess=null;state.processor=null;}
     if(state.source){state.source.disconnect();state.source=null;}
     if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;}

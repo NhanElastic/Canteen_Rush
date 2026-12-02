@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -30,7 +31,7 @@
         <h1>NGHE NHANH.<br><span class="orange-text">GỌI ĐÚNG.</span><br>PHỤC VỤ KỊP!</h1>
         <p class="hero-lead">Giờ cao điểm đã đến! Khách đang xếp hàng và bạn là nhân viên phục vụ duy nhất. Lắng nghe yêu cầu, dùng giọng nói để gọi món — AI sẽ nhận diện ngay trên thiết bị của bạn.</p>
         <div class="hero-buttons"><a class="btn btn-primary" href="#experience">BẮT ĐẦU CA LÀM <b>→</b></a><a class="btn btn-outline" href="#about">TÌM HIỂU DỰ ÁN</a></div>
-        <div class="hero-metrics"><div><strong>1.2s</strong><span>KHUNG ÂM THANH</span></div><i></i><div><strong>72%</strong><span>NGƯỠNG XÁC NHẬN</span></div><i></i><div><strong>ON-DEVICE</strong><span>AI INFERENCE</span></div></div>
+        <div class="hero-metrics"><div><strong>1.2s</strong><span>KHUNG ÂM THANH</span></div><i></i><div><strong>60%</strong><span>NGƯỠNG XÁC NHẬN</span></div><i></i><div><strong>ON-DEVICE</strong><span>AI INFERENCE</span></div></div>
       </div>
       <div class="hero-visual">
         <div class="hero-ring ring-1"></div><div class="hero-ring ring-2"></div>
@@ -96,19 +97,26 @@
         <section class="mode-panel" id="testMode" hidden>
           <div class="test-layout">
             <div class="test-main">
-              <div class="test-intro"><span class="kicker">MODEL DIAGNOSTICS</span><h3>AI ĐANG NGHE GÌ?</h3><p>Đọc một từ khóa trong danh sách hoặc tạo âm thanh để quan sát phân phối xác suất của mô hình.</p></div>
+              <div class="test-intro"><span class="kicker">MODEL DIAGNOSTICS</span><h3>AI ĐANG NGHE GÌ?</h3><p>Đọc một từ khóa trong danh sách hoặc nói một món ăn ngoài thực đơn để quan sát phân phối xác suất của mô hình.</p></div>
               <div class="test-controls"><button class="btn btn-primary" id="testMic">🎙 BẬT MICROPHONE</button><span id="testStatus">MODEL NOT LOADED</span></div>
               <div class="probability-title"><b>CLASS PROBABILITIES</b><span>LIVE OUTPUT</span></div>
               <div id="probabilityList" class="probability-list">
+                <div class="prob-row"><span>banh_mi</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>bun_cha</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>coca</span><div><i></i></div><b>—</b></div>
                 <div class="prob-row"><span>com_tam</span><div><i></i></div><b>—</b></div>
-                <div class="prob-row"><span>bun_bo</span><div><i></i></div><b>—</b></div>
-                <div class="prob-row"><span>tra_sua</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>ga_ran</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>goi_cuon</span><div><i></i></div><b>—</b></div>
                 <div class="prob-row"><span>khong_co</span><div><i></i></div><b>—</b></div>
-                <div class="prob-row"><span>nen_tieng_on</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>mien_ga</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>nem_ran</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>pepsi</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>tra_da</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>unknown</span><div><i></i></div><b>—</b></div>
               </div>
-              <div class="threshold"><span>CONFIDENCE THRESHOLD</span><strong>72%</strong><div class="threshold-track"><i></i></div></div>
+              <div class="threshold"><span>CONFIDENCE THRESHOLD</span><strong>60%</strong><div class="threshold-track"><i></i></div></div>
             </div>
-            <aside class="test-side"><div class="side-card"><small>MODEL STATUS</small><strong id="modelStatus">NOT LOADED</strong><p id="modelMessage">Đang chờ tải model ONNX.</p></div><div class="side-card"><small>INPUT SPECIFICATION</small><ul><li>Mono · 16,000 Hz</li><li>1.2 seconds / 19,200 samples</li><li>Log-Mel · 64 bands</li><li>Inference every 250 ms</li></ul></div><div class="side-card"><small>DETECTION RULE</small><strong>≥ 72%</strong><p>Chỉ xác nhận từ khóa khi xác suất dự đoán đạt ngưỡng.</p></div></aside>
+            <aside class="test-side"><div class="side-card"><small>MODEL STATUS</small><strong id="modelStatus">NOT LOADED</strong><p id="modelMessage">Đang chờ tải model ONNX.</p></div><div class="side-card"><small>INPUT SPECIFICATION</small><ul><li>Mono · 16,000 Hz</li><li>1.2 seconds / 19,200 samples</li><li>Raw waveform input · [1, 19200]</li><li>Internal Log-Mel · 64 bands</li><li>Inference every 250 ms</li></ul></div><div class="side-card"><small>DETECTION RULE</small><strong>≥ 60%</strong><p>Chỉ xác nhận từ khóa khi xác suất dự đoán đạt ngưỡng. “khong_co” dùng cho câu từ chối; “unknown” dùng cho từ/cụm từ ngoài các lớp đã học.</p></div></aside>
           </div>
         </section>
         <div class="experience-foot"><span>ONNX RUNTIME WEB · WASM</span><span>YOUR AUDIO STAYS ON DEVICE</span></div>
@@ -119,8 +127,8 @@
       <div class="section-title"><div><div class="eyebrow">03 / HOW TO PLAY</div><h2>3 BƯỚC ĐỂ <span class="orange-text">PHỤC VỤ!</span></h2></div><p>Đứng gần micro, nói rõ từ khóa và phản xạ trước khi khách hết kiên nhẫn.</p></div>
       <div class="steps">
         <article><b>01</b><div class="step-emoji">🎙️</div><h3>Bật microphone</h3><p>Mở website bằng HTTPS, nhấn bật microphone và cấp quyền thu âm cho trình duyệt.</p><small>ALLOW MICROPHONE</small></article>
-        <article><b>02</b><div class="step-emoji">🗣️</div><h3>Hô đúng từ khóa</h3><p>Đưa miệng cách micro khoảng 15–30 cm. Nói/hô rõ “Cơm tấm”, “Bún bò”, “Trà sữa” hoặc “Không có”.</p><small>SPEAK CLEARLY</small></article>
-        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Trong game, gọi món đúng yêu cầu trước khi thanh kiên nhẫn của khách cạn. Đạt confidence từ 72% để được xác nhận.</p><small>BEAT THE RUSH</small></article>
+        <article><b>02</b><div class="step-emoji">🗣️</div><h3>Hô đúng từ khóa</h3><p>Đưa miệng cách micro khoảng 15–30 cm. Nói rõ “Bánh mì”, “Bún chả”, “Coca”, “Cơm tấm”, “Gà rán”, “Gỏi cuốn”, “Không có”, “Miến gà”, “Nem rán”, “Pepsi” hoặc “Trà đá”.</p><small>SPEAK CLEARLY</small></article>
+        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Trong game, gọi món đúng yêu cầu trước khi thanh kiên nhẫn của khách cạn. Đạt confidence từ 60% để được xác nhận.</p><small>BEAT THE RUSH</small></article>
       </div>
       <div class="tip-box"><span>✦</span><div><b>PRO TIPS — GIÚP AI NGHE CHÍNH XÁC HƠN</b><p>Giữ khoảng cách ổn định · Tránh nói chồng từ · Hạn chế tiếng ồn nền · Không che micro · Nói đủ âm đầu và thanh điệu.</p></div></div>
     </section>
@@ -129,12 +137,12 @@
       <div class="wrap">
         <div class="section-title"><div><div class="eyebrow">04 / KNOW THE LIMITS</div><h2>AI CŨNG CÓ LÚC <span class="orange-text">NGHE NHẦM!</span></h2></div><p>Nhóm đã xác định các tình huống khiến mô hình Keyword Spotting dễ nhầm lẫn.</p></div>
         <div class="failure-grid">
-          <article><span>01</span><div class="failure-icon">🗯️</div><h3>“Không có!” vs “Cơm tấm!”</h3><p>Hai cụm từ có thể bị nhầm khi người nói nuốt âm đầu “Kh-”, nói quá nhanh hoặc môi trường có nhiều tiếng ồn.</p><small>SIMILAR SOUND PATTERNS</small></article>
-          <article><span>02</span><div class="failure-icon">🔊</div><h3>Từ lạ ngoài tập huấn luyện</h3><p>Những từ chưa xuất hiện trong dữ liệu có thể bị gán nhầm sang một từ khóa gần âm, thay vì lớp nhiễu nền.</p><small>OUT-OF-VOCABULARY</small></article>
-          <article><span>03</span><div class="failure-icon">⏱️</div><h3>Nói dính hai câu liên tiếp</h3><p>Khi hai câu cách nhau dưới 200 ms, cửa sổ âm thanh 1.2 giây có thể cắt ngang cả hai từ khóa, làm giảm độ tin cậy.</p><small>CONTINUOUS SPEECH OVERLAP</small></article>
-          <article><span>04</span><div class="failure-icon">🌪️</div><h3>Tiếng ồn và khoảng cách</h3><p>Tiếng quạt, tiếng trò chuyện, đứng xa micro hoặc nói quá nhỏ làm tín hiệu giọng nói khó phân biệt với nền.</p><small>NOISY ENVIRONMENT</small></article>
+          <article><span>01</span><div class="failure-icon">🗯️</div><h3>“Không có!” vs các từ khóa khác</h3><p>Cụm từ “Không có” có thể bị nhầm khi người nói nuốt âm đầu, nói quá nhanh hoặc môi trường có nhiều tiếng ồn.</p><small>SIMILAR SOUND PATTERNS</small></article>
+          <article><span>02</span><div class="failure-icon">🔊</div><h3>Từ lạ ngoài tập huấn luyện</h3><p>Những từ chưa xuất hiện trong dữ liệu được mô hình dự đoán vào lớp “unknown”. Tuy nhiên, mô hình vẫn có thể nhầm chúng sang một từ khóa đã học.</p><small>OUT-OF-VOCABULARY</small></article>
+          <article><span>03</span><div class="failure-icon">⏱️</div><h3>Nói dính hai câu liên tiếp</h3><p>Khi hai câu xuất hiện quá gần nhau, cửa sổ âm thanh 1.2 giây có thể chứa nhiều từ khóa cùng lúc, làm giảm độ tin cậy của dự đoán.</p><small>CONTINUOUS SPEECH OVERLAP</small></article>
+          <article><span>04</span><div class="failure-icon">🌪️</div><h3>Tiếng ồn và khoảng cách</h3><p>Tiếng quạt, tiếng trò chuyện, đứng xa micro hoặc nói quá nhỏ làm tín hiệu giọng nói khó phân biệt và có thể khiến mô hình dự đoán sai.</p><small>NOISY ENVIRONMENT</small></article>
         </div>
-        <div class="results-note"><b>V1 → V2</b><span>Tài liệu dự án ghi nhận độ chính xác qua 15 ca kiểm thử tăng từ <strong>73.3%</strong> ở V1 lên <strong>93.3%</strong> ở V2 sau khi bổ sung dữ liệu và tăng cường SpecAugment.</span></div>
+        <div class="results-note"><b>MODEL V2</b><span>Mô hình DS-CNN đạt <strong>67.8%</strong> accuracy trên tập validation gồm 90 mẫu âm thanh (61/90 dự đoán đúng). Kết quả có thể thay đổi khi kiểm thử với người nói, micro và môi trường thực tế khác.</span></div>
       </div>
     </section>
 

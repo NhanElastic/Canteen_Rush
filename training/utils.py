@@ -8,6 +8,7 @@ import librosa
 import numpy as np
 import torch
 import torch.nn as nn
+import subprocess
 
 from training.config import (
     DATA_ROOT,
@@ -19,6 +20,13 @@ from training.config import (
     VALID_EXTS,
 )
 
+def convert_to_wav_16k(src: Path, dst: Path):
+    """Chuyển mọi định dạng (wav, m4a, mp3, ogg, flac, aac) về WAV 16 kHz mono."""
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src),
+         "-ac", "1", "-ar", str(SAMPLE_RATE), str(dst)],
+        check=True,
+    )
 
 def split_audio_dataset(
     source_dir: Path = RAW_COLLECTED_DIR,
@@ -66,9 +74,12 @@ def split_audio_dataset(
             subset_dir = output_dir / subset_name / class_name
             subset_dir.mkdir(parents=True, exist_ok=True)
             for i, src_file in enumerate(subset_files, start=1):
-                safe_name = f"{class_name}_{i:03d}{src_file.suffix.lower()}"
-                shutil.copy2(src_file, subset_dir / safe_name)
-
+                safe_name = f"{class_name}_{i:03d}.wav"
+                try:
+                    convert_to_wav_16k(src_file, subset_dir / safe_name)
+                except subprocess.CalledProcessError:
+                    print(f"Bỏ qua file lỗi: {src_file}")
+                    
         total_train += len(train_files)
         total_val += len(val_files)
         print(f"{class_name:<18} | {len(files):>5} | {len(train_files):>11} | {len(val_files):>9}")

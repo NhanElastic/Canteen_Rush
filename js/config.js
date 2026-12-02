@@ -1,56 +1,50 @@
-
 /*
- * CANTEEN RUSH AI — MODEL CONFIG
+ * CANTEEN RUSH AI — CONFIG (một nguồn duy nhất cho mọi tham số)
  *
  * Model assets:
  *   public/model/canteen_rush.onnx
  *   public/model/labels.json
  *
- * ONNX input: raw waveform [1, 19200]
- * ONNX output: 12 logits
+ * ONNX input: raw waveform [1, sampleRate * windowSeconds] = [1, 32000]
+ * ONNX output: logits (số lớp bằng số nhãn trong labels.json)
+ * Log-Mel nằm bên trong ONNX, không tính lại ở JavaScript.
  */
 window.CANTEEN_RUSH_CONFIG = {
   modelUrl: "public/model/canteen_rush.onnx",
   labelsUrl: "public/model/labels.json",
+  inputType: "raw_audio",
 
   sampleRate: 16000,
-  windowSeconds: 1.2,
-  windowSamples: 19200,
+  windowSeconds: 2.0, // PHẢI bằng WINDOW_SEC trong training/config.py
 
-  inferenceEveryMs: 250,
-  rmsThreshold: 0.003,
+  // Ngưỡng năng lượng để bắt đầu/kết thúc câu nói.
+  // Chỉnh theo số hiện ở "rmsValue": cao hơn ồn nền ~3 lần, thấp hơn giọng nhỏ nhất.
+  rmsThreshold: 0.008,
 
-  // Ngưỡng khởi đầu để thử nghiệm; cần hiệu chỉnh bằng audio thực tế.
+  // Ngưỡng khởi đầu; cần hiệu chỉnh bằng audio thực tế.
   confidenceThreshold: 0.60,
+  // Nhận sai món chỉ bị trừ mạng khi model rất chắc chắn.
+  wrongConfidence: 0.85,
 
-  nFft: 512,
-  winLength: 400,
-  hopLength: 160,
-  melBands: 64,
-  minFrequency: 80,
-  maxFrequency: 7600,
+  // Phát hiện câu nói (VAD), đơn vị giây.
+  vad: {
+    silenceDuration: 0.3,      // im lặng bao lâu thì coi là nói xong
+    trailingSilence: 0.1,      // giữ lại một chút khoảng lặng ở cuối
+    minSpeechDuration: 0.3,    // loại tiếng click, ho, gõ phím
+    maxUtteranceDuration: 3.5,
+    preRollSeconds: 0.2
+  },
 
-  // Các món có thể xuất hiện trong menu.
-  menuLabels: [
-    "banh_mi",
-    "bun_cha",
-    "coca",
-    "com_tam",
-    "ga_ran",
-    "goi_cuon",
-    "mien_ga",
-    "nem_ran",
-    "pepsi",
-    "tra_da",
-  ],
+  // Dữ liệu train là thu thô nên mặc định tắt các bộ xử lý của trình duyệt.
+  // Thử bật từng cái để so độ chính xác.
+  micFx: {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false
+  },
 
   // Người chơi nói "Không có!" khi khách gọi món ngoài menu.
   rejectLabel: "khong_co",
-
-  // Món ăn/câu nói không thuộc các lớp đã định nghĩa.
-  unknownLabel: "unknown",
-
-  // Model tự tính Log-Mel bên trong ONNX.
-  // Không tính Log-Mel lần nữa ở JavaScript.
-  inputType: "raw_audio"
+  // Câu nói không thuộc các lớp đã định nghĩa.
+  unknownLabel: "unknown"
 };

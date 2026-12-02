@@ -1,15 +1,33 @@
-
 (() => {
   "use strict";
   const C = window.CANTEEN_RUSH_CONFIG;
   const $ = id => document.getElementById(id);
+
+  // ===== Cấu hình lấy từ config.js (một nguồn duy nhất) =====
+  if(!C || !C.vad || !C.micFx) {
+    throw new Error("CANTEEN_RUSH_CONFIG thiếu vad hoặc micFx. Hãy dùng config.js mới.");
+  }
+  const VAD = C.vad;
+  const MIC_FX = C.micFx;
+  const WRONG_CONFIDENCE = C.wrongConfidence;
+
   const state = {
     audioContext: null, stream: null, source: null, processor: null,
-    samples: new Float32Array(Math.round(C.sampleRate * C.windowSeconds)),
-    writeIndex: 0, filled: 0, lastInference: 0, running: false,
-    inferenceBusy: false, lastGameAction: 0,
+    preRoll: new Float32Array(Math.round(C.sampleRate * VAD.preRollSeconds)),
+    preRollWriteIndex: 0, preRollFilled: 0,
+    utterBuf: new Float32Array(Math.round(C.sampleRate * (VAD.maxUtteranceDuration + 0.5))),
+    utterLen: 0,
+    utteranceActive: false,
+    silenceSamples: 0, inferenceBusy: false,
+    pendingUtterances: [], running: false, starting: false,
+    lastGameAction: 0,
     session: null, labels: [], latest: null, mode: "game",
-    game: { active:false, score:0, combo:0, mistakes:0, order:null, patience:3, patienceMax:3, lastTick:0, level:0 }
+    game: { active:false, score:0, combo:0, mistakes:0, order:null, patience:3, patienceMax:3, lastTick:0, level:0 },
+    orderVersion: 0,
+    utteranceOrderVersion: 0,
+    microphoneVersion: 0,
+    rafId: 0,
+    lastWindow: null
   };
 
   const GAME_MENU = [
@@ -65,18 +83,12 @@
 
       state.labels=readLabels(await labelsResponse.json());
 
-      if(state.labels.length!==12) {
-        throw new Error(`Model cần 12 labels nhưng labels.json có ${state.labels.length} labels.`);
-      }
-
       const requiredLabels=[
         ...GAME_MENU.map(x=>x.label),
         C.rejectLabel,
         C.unknownLabel
       ];
-
       const missingLabels=requiredLabels.filter(label=>!state.labels.includes(label));
-
       if(missingLabels.length) {
         throw new Error("Thiếu labels trong labels.json: "+missingLabels.join(", "));
       }
@@ -100,7 +112,7 @@
     }
   }
 
-  // Linear interpolation from the browser AudioContext sample rate to 16 kHz.
+  // Chỉ dùng khi trình duyệt không cho tạo AudioContext 16 kHz.
   function resampleLinear(input, inputRate, outputRate) {
     if(inputRate===outputRate) return input;
     const ratio=inputRate/outputRate, length=Math.floor(input.length/ratio);
@@ -112,19 +124,179 @@
     return output;
   }
 
-  function appendSamples(samples) {
+  // ===== Pre-roll =====
+  function clearPreRoll() {
+    state.preRoll.fill(0);
+    state.preRollWriteIndex=0;
+    state.preRollFilled=0;
+  }
+
+  function appendPreRoll(samples) {
     for(let i=0;i<samples.length;i++){
-      state.samples[state.writeIndex]=samples[i];
-      state.writeIndex=(state.writeIndex+1)%state.samples.length;
-      state.filled=Math.min(state.filled+1,state.samples.length);
+      state.preRoll[state.preRollWriteIndex]=samples[i];
+      state.preRollWriteIndex=(state.preRollWriteIndex+1)%state.preRoll.length;
+      state.preRollFilled=Math.min(state.preRollFilled+1,state.preRoll.length);
     }
   }
-  function getWindow() {
-    const out=new Float32Array(state.samples.length);
-    if(state.filled<out.length) return null;
-    for(let i=0;i<out.length;i++) out[i]=state.samples[(state.writeIndex+i)%state.samples.length];
+
+  function getPreRoll() {
+    const out=new Float32Array(state.preRollFilled);
+    const start=(state.preRollWriteIndex-state.preRollFilled+state.preRoll.length)%state.preRoll.length;
+    for(let i=0;i<out.length;i++){
+      out[i]=state.preRoll[(start+i)%state.preRoll.length];
+    }
     return out;
   }
+
+  // ===== Bộ đệm câu nói (Float32Array cấp phát sẵn) =====
+  function appendUtterance(samples) {
+    const room=state.utterBuf.length-state.utterLen;
+    const n=Math.min(samples.length,room);
+    if(n<=0)return;
+    state.utterBuf.set(n===samples.length?samples:samples.subarray(0,n),state.utterLen);
+    state.utterLen+=n;
+  }
+
+  function resetUtterance() {
+    state.utterLen=0;
+    state.utteranceActive=false;
+    state.silenceSamples=0;
+  }
+
+  function finishUtterance(trimSilenceSamples) {
+    if(trimSilenceSamples>0){
+      state.utterLen=Math.max(0,state.utterLen-trimSilenceSamples);
+    }
+    const audio=state.utterBuf.slice(0,state.utterLen);
+    resetUtterance();
+    clearPreRoll();
+    enqueueUtterance(audio);
+  }
+
+  // Một cửa sổ căn giữa, khớp với cách validate khi train.
+  // Phần thiếu được đệm bằng nhiễu nhỏ tỉ lệ theo đỉnh (không dùng số 0).
+  function getInferenceWindows(audio) {
+    const size=Math.round(C.sampleRate*C.windowSeconds);
+
+    if(audio.length>=size){
+      const s=Math.floor((audio.length-size)/2);
+      return [audio.slice(s,s+size)];
+    }
+
+    let peak=1e-6;
+    for(let i=0;i<audio.length;i++)peak=Math.max(peak,Math.abs(audio[i]));
+    const sigma=peak*0.015;
+
+    const out=new Float32Array(size);
+    for(let i=0;i<size;i++){
+      // xấp xỉ phân phối chuẩn bằng tổng 3 số ngẫu nhiên đều
+      out[i]=(Math.random()+Math.random()+Math.random()-1.5)*2*sigma;
+    }
+    out.set(audio,Math.floor((size-audio.length)/2));
+    return [out];
+  }
+
+  function averageProbabilities(results) {
+    const count=results.length;
+    const result=new Array(state.labels.length).fill(0);
+    for(const probs of results){
+      for(let i=0;i<probs.length;i++){
+        result[i]+=probs[i]/count;
+      }
+    }
+    return result;
+  }
+
+  function enqueueUtterance(audio) {
+    const minSamples=Math.round(C.sampleRate*VAD.minSpeechDuration);
+    if(audio.length<minSamples)return;
+
+    state.pendingUtterances.push({
+      audio,
+      orderVersion: state.utteranceOrderVersion
+    });
+    processPendingUtterances();
+  }
+
+  async function processPendingUtterances() {
+    if(state.inferenceBusy || !state.running)return;
+
+    state.inferenceBusy=true;
+
+    try{
+      while(state.pendingUtterances.length>0 && state.running){
+        const item=state.pendingUtterances.shift();
+
+        // Đơn đã đổi (khách bỏ đi, sang đơn mới) thì không cần suy luận nữa.
+        if(state.game.active && item.orderVersion!==state.orderVersion)continue;
+
+        const windows=getInferenceWindows(item.audio);
+        const results=[];
+        const currentMicrophoneVersion=state.microphoneVersion;
+
+        for(const windowSamples of windows){
+          if(!state.running || currentMicrophoneVersion!==state.microphoneVersion)break;
+          state.lastWindow=windowSamples;
+          const probs=await infer(windowSamples);
+          if(probs)results.push(probs);
+        }
+
+        if(!state.running || currentMicrophoneVersion!==state.microphoneVersion || results.length===0)continue;
+
+        const finalProbs=averageProbabilities(results);
+        if(!state.game.active || item.orderVersion===state.orderVersion){
+          updateDetection(finalProbs);
+        }
+      }
+    }catch(err){
+      console.error("Inference error:",err);
+      setText("gameMessage","Lỗi inference: "+err.message);
+    }finally{
+      state.inferenceBusy=false;
+
+      if(state.running && state.pendingUtterances.length>0){
+        processPendingUtterances();
+      }
+    }
+  }
+
+  function processAudioBlock(samples, level) {
+    if(!state.utteranceActive){
+      if(level>=C.rmsThreshold){
+        state.utteranceActive=true;
+        state.silenceSamples=0;
+        state.utteranceOrderVersion=state.orderVersion;
+
+        state.utterLen=0;
+        appendUtterance(getPreRoll());
+        appendUtterance(samples);
+      }else{
+        appendPreRoll(samples);
+      }
+      return;
+    }
+
+    appendUtterance(samples);
+
+    if(level<C.rmsThreshold){
+      state.silenceSamples+=samples.length;
+    }else{
+      state.silenceSamples=0;
+    }
+
+    const maxUtteranceSamples=Math.round(C.sampleRate*VAD.maxUtteranceDuration);
+    if(state.utterLen>=maxUtteranceSamples){
+      finishUtterance(0);
+      return;
+    }
+
+    const silenceLimit=Math.round(C.sampleRate*VAD.silenceDuration);
+    if(state.silenceSamples>=silenceLimit){
+      const trailingSamples=Math.round(C.sampleRate*VAD.trailingSilence);
+      finishUtterance(Math.max(0,state.silenceSamples-trailingSamples));
+    }
+  }
+
   function rms(samples) {
     let sum=0; for(let i=0;i<samples.length;i++) sum+=samples[i]*samples[i];
     return Math.sqrt(sum/samples.length);
@@ -159,8 +331,36 @@
       throw new Error(`Model trả về ${out.length} logits nhưng labels.json có ${state.labels.length} labels.`);
     }
 
-    // Model DS-CNN xuất logits, vì vậy luôn áp dụng Softmax.
+    // Model xuất logits nên áp dụng Softmax.
     return softmax(Array.from(out));
+  }
+
+  // ===== Công cụ debug: tải về đúng đoạn audio đã đưa vào model =====
+  function encodeWav(samples, sampleRate) {
+    const buffer=new ArrayBuffer(44+samples.length*2);
+    const view=new DataView(buffer);
+    const writeStr=(o,s)=>{for(let i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i));};
+    writeStr(0,"RIFF");view.setUint32(4,36+samples.length*2,true);
+    writeStr(8,"WAVE");writeStr(12,"fmt ");view.setUint32(16,16,true);
+    view.setUint16(20,1,true);view.setUint16(22,1,true);
+    view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);
+    view.setUint16(32,2,true);view.setUint16(34,16,true);
+    writeStr(36,"data");view.setUint32(40,samples.length*2,true);
+    for(let i=0;i<samples.length;i++){
+      const s=Math.max(-1,Math.min(1,samples[i]));
+      view.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true);
+    }
+    return new Blob([buffer],{type:"audio/wav"});
+  }
+
+  function downloadLastWindow() {
+    if(!state.lastWindow){setText("gameMessage","Chưa có đoạn thu nào để tải.");return;}
+    const url=URL.createObjectURL(encodeWav(state.lastWindow,C.sampleRate));
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=`model_input_${Date.now()}.wav`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
   function renderProbabilities(probs) {
@@ -190,6 +390,7 @@
     }
   }
 
+  // ===== Game =====
   function chooseOrder() {
     const g=state.game;
     const outside=g.score>=20 && Math.random()<0.30;
@@ -199,18 +400,21 @@
   function startGame() {
     if(!state.running){setText("gameMessage","Hãy bật microphone trước khi bắt đầu.");return;}
     const g=state.game;
+    cancelAnimationFrame(state.rafId);
     Object.assign(g,{active:true,score:0,combo:0,mistakes:0,level:0});
     state.lastGameAction=0;
     setText("score","000");setText("combo","x0");setText("mistakes","0 / 3");
     setText("gameState","SHIFT IN PROGRESS");setText("gameMessage","Ca làm bắt đầu! Hãy hô đúng món khách yêu cầu.");
     $("startGame").disabled=true;$("endGame").disabled=false;
     nextOrder();
-    requestAnimationFrame(gameTick);
+    state.rafId=requestAnimationFrame(gameTick);
   }
   function nextOrder() {
     const g=state.game;if(!g.active)return;
     g.order=chooseOrder();
-    g.patienceMax=Math.max(1.5,3-Math.floor(g.score/40)*0.2);
+    state.orderVersion++;
+    // Câu nói dài 1-2 s cộng độ trễ VAD, nên thời gian chờ cần rộng hơn.
+    g.patienceMax=Math.max(2.5,4-Math.floor(g.score/40)*0.2);
     g.patience=g.patienceMax;g.lastTick=performance.now();
     setText("customerAvatar",["🧑🏻","👩🏻","🧔🏻","👩🏽"][Math.floor(Math.random()*4)]);
     setText("orderText",g.order.spoken+"!");
@@ -222,17 +426,19 @@
     const pct=Math.max(0,g.patience/g.patienceMax*100);
     $("gamePatience").style.width=pct+"%";
     $("gamePatience").style.background=pct<30?"#ff5b4d":"#a3e635";
-    setText("patienceTime",g.patience.toFixed(1)+"s");
+    setText("patienceTime",Math.max(0,g.patience).toFixed(1)+"s");
   }
   function gameTick(now) {
     const g=state.game;if(!g.active)return;
-    const dt=Math.min(.1,(now-g.lastTick)/1000);g.lastTick=now;g.patience-=dt;
+    const dt=Math.min(.1,(now-g.lastTick)/1000);g.lastTick=now;
+    if(g.order)g.patience-=dt;
     updatePatience();
-    if(g.patience<=0) failOrder("Khách hết kiên nhẫn! Đơn bị bỏ lỡ.");
-    if(g.active) requestAnimationFrame(gameTick);
+    if(g.order && g.patience<=0) failOrder("Khách hết kiên nhẫn! Đơn bị bỏ lỡ.");
+    if(g.active) state.rafId=requestAnimationFrame(gameTick);
   }
   function failOrder(message) {
     const g=state.game;g.order=null;g.combo=0;g.mistakes++;
+    state.orderVersion++;
     state.lastGameAction=performance.now();
     setText("combo","x0");setText("mistakes",`${g.mistakes} / 3`);setText("gameMessage",message);
     if(g.mistakes>=3){endGame(true);return;}
@@ -241,7 +447,7 @@
   function handleGameDetection(label,confidence) {
     const g=state.game;if(!g.active||!g.order)return;
 
-    // Prevent the same continuous utterance from being counted multiple times.
+    // Tránh đếm một lần nói nhiều lần.
     if(performance.now()-state.lastGameAction<900)return;
 
     if(label===g.order.label || (!g.order.inMenu&&label===C.rejectLabel)){
@@ -250,83 +456,118 @@
       setText("score",String(g.score).padStart(3,"0"));setText("combo","x"+g.combo);
       setText("gameMessage",`Chính xác! ${g.order.inMenu?"Đã nhận đơn":"Đã từ chối món ngoài menu"} · ${(confidence*100).toFixed(1)}%`);
       g.order=null;setTimeout(()=>{if(g.active)nextOrder();},500);
-    } else if(label===C.rejectLabel || GAME_MENU.some(x=>x.label===label)){
+    } else if((label===C.rejectLabel || GAME_MENU.some(x=>x.label===label)) && confidence>=WRONG_CONFIDENCE){
+      // Nhận sai chỉ bị tính lỗi khi model rất chắc chắn.
       failOrder("Chưa đúng yêu cầu của khách. Mất combo!");
     }
   }
   function endGame(gameOver=false) {
     const g=state.game;g.active=false;
+    cancelAnimationFrame(state.rafId);
+    state.orderVersion++;
     setText("gameState",gameOver?"GAME OVER":"SHIFT FINISHED");
     setText("gameMessage",`${gameOver?"Hết 3 lượt vi phạm":"Bạn đã kết thúc ca làm"} · Tổng điểm: ${g.score}`);
     $("startGame").disabled=false;$("endGame").disabled=true;
   }
 
-  async function startMicrophone() {
-    if(state.running)return;
-    if(!navigator.mediaDevices?.getUserMedia){setText("gameMessage","Trình duyệt không hỗ trợ microphone hoặc trang chưa chạy HTTPS.");return;}
-    try{
-      if(!state.session) await loadModel();
-      state.stream=await navigator.mediaDevices.getUserMedia({
-        audio:{
-          channelCount:{ideal:1},
-          sampleRate:{ideal:48000},
-          echoCancellation:{ideal:true},
-          noiseSuppression:{ideal:true},
-          autoGainControl:{ideal:true}
-        },
-        video:false
-      });
-      const audioTrack=state.stream.getAudioTracks()[0];
-      const audioSettings=audioTrack.getSettings();
-      console.log("Microphone settings:",audioSettings);
-      console.log("AudioContext sample rate:",state.audioContext?.sampleRate);
-
-      state.audioContext=new (window.AudioContext||window.webkitAudioContext)();
-      await state.audioContext.resume();
-      state.source=state.audioContext.createMediaStreamSource(state.stream);
-      state.processor=state.audioContext.createScriptProcessor(4096,1,1);
-      state.samples.fill(0);state.writeIndex=0;state.filled=0;state.lastInference=0;state.inferenceBusy=false;state.running=true;
-      state.processor.onaudioprocess=async event=>{
-        if(!state.running)return;
-        const input=event.inputBuffer.getChannelData(0);
-        appendSamples(resampleLinear(input,state.audioContext.sampleRate,C.sampleRate));
-        const level=rms(input);
-        setText("rmsValue",level.toFixed(3));
-        $("rmsBar").style.width=Math.min(100,level*2500)+"%";
-        $("micOrb").classList.toggle("listening",level>C.rmsThreshold);
-        const now=performance.now();
-        if(state.inferenceBusy||now-state.lastInference<C.inferenceEveryMs||state.filled<state.samples.length)return;
-        state.lastInference=now;
-        const windowSamples=getWindow();
-        if(!windowSamples)return;
-        if(level<C.rmsThreshold)return;
-
-        state.inferenceBusy=true;
-        try{
-          const probs=await infer(windowSamples);
-          if(probs)updateDetection(probs);
-        }catch(err){console.error("Inference error:",err);setText("gameMessage","Lỗi inference: "+err.message);}
-        finally{state.inferenceBusy=false;}
-      };
-      state.source.connect(state.processor);
-      state.processor.connect(state.audioContext.destination);
-      updateMicUI(true);
-      setText("gameMessage","Microphone đã bật. Nhấn “Bắt đầu chơi” để nhận khách.");
-      setModelMessage("Model đang chạy trên thiết bị bằng ONNX Runtime Web / WASM.");
-    }catch(err){
-      state.running=false;
-      const msg=err.name==="NotAllowedError"?"Bạn chưa cấp quyền microphone. Hãy cho phép trong trình duyệt.":err.message;
-      setText("gameMessage","Không thể bật microphone: "+msg);
-      setModelMessage(msg);
-    }
-  }
-  function stopMicrophone() {
-    state.running=false;
-    state.inferenceBusy=false;
+  // ===== Microphone =====
+  function releaseAudio() {
     if(state.processor){state.processor.disconnect();state.processor.onaudioprocess=null;state.processor=null;}
     if(state.source){state.source.disconnect();state.source=null;}
     if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;}
     if(state.audioContext){state.audioContext.close();state.audioContext=null;}
+  }
+
+  // Ưu tiên AudioContext 16 kHz để trình duyệt tự resample chất lượng cao.
+  // Nếu không được (một số bản Firefox), dùng sample rate mặc định và resample tuyến tính.
+  function createAudioGraph(stream) {
+    let ctx=null;
+    try{
+      ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:C.sampleRate});
+      state.source=ctx.createMediaStreamSource(stream);
+    }catch(err){
+      console.warn("AudioContext 16 kHz không dùng được, chuyển sang resample thủ công:",err.message);
+      if(ctx)ctx.close();
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      state.source=ctx.createMediaStreamSource(stream);
+    }
+    state.audioContext=ctx;
+    return ctx;
+  }
+
+  async function startMicrophone() {
+    if(state.running||state.starting)return;
+    state.starting=true;
+    const microphoneVersion=++state.microphoneVersion;
+    const cancelled=()=>microphoneVersion!==state.microphoneVersion;
+
+    if(!navigator.mediaDevices?.getUserMedia){
+      state.starting=false;
+      setText("gameMessage","Trình duyệt không hỗ trợ microphone hoặc trang chưa chạy HTTPS.");
+      return;
+    }
+    try{
+      if(!state.session) await loadModel();
+      if(cancelled())return;
+
+      const stream=await navigator.mediaDevices.getUserMedia({
+        audio:{channelCount:{ideal:1},...MIC_FX},
+        video:false
+      });
+      if(cancelled()){stream.getTracks().forEach(t=>t.stop());return;}
+      state.stream=stream;
+      console.log("Microphone settings:",stream.getAudioTracks()[0].getSettings());
+
+      const ctx=createAudioGraph(stream);
+      await ctx.resume();
+      if(cancelled()){releaseAudio();return;}
+      console.log("AudioContext sample rate:",ctx.sampleRate);
+
+      state.processor=ctx.createScriptProcessor(2048,1,1);
+
+      clearPreRoll();
+      resetUtterance();
+      state.pendingUtterances=[];
+      state.inferenceBusy=false;
+      state.running=true;
+
+      state.processor.onaudioprocess=event=>{
+        if(!state.running)return;
+
+        const input=event.inputBuffer.getChannelData(0);
+        const samples=resampleLinear(input,ctx.sampleRate,C.sampleRate);
+        const level=rms(samples);
+
+        setText("rmsValue",level.toFixed(3));
+        const bar=$("rmsBar"); if(bar)bar.style.width=Math.min(100,level*2500)+"%";
+        const orb=$("micOrb"); if(orb)orb.classList.toggle("listening",level>C.rmsThreshold);
+
+        processAudioBlock(samples,level);
+      };
+
+      state.source.connect(state.processor);
+      state.processor.connect(ctx.destination);
+
+      updateMicUI(true);
+      setText("gameMessage","Microphone đã bật. Hãy nói sau khi khách gọi món.");
+      setModelMessage("Model đang chạy trên thiết bị bằng ONNX Runtime Web / WASM.");
+    }catch(err){
+      state.running=false;
+      releaseAudio();
+      const msg=err.name==="NotAllowedError"?"Bạn chưa cấp quyền microphone. Hãy cho phép trong trình duyệt.":err.message;
+      setText("gameMessage","Không thể bật microphone: "+msg);
+      setModelMessage(msg);
+    }finally{
+      state.starting=false;
+    }
+  }
+  function stopMicrophone() {
+    state.running=false;
+    state.microphoneVersion++;
+    state.inferenceBusy=false;
+    state.pendingUtterances=[];
+    resetUtterance();
+    releaseAudio();
     updateMicUI(false);
     if(state.game.active)endGame(false);
   }
@@ -349,8 +590,10 @@
   $("testMic").addEventListener("click",startMicrophone);
   $("startGame").addEventListener("click",startGame);
   $("endGame").addEventListener("click",()=>endGame(false));
+  // Tùy chọn: thêm <button id="saveClip"> vào HTML để tải đoạn audio đã đưa vào model.
+  const saveClip=$("saveClip"); if(saveClip)saveClip.addEventListener("click",downloadLastWindow);
   setupTabs();setupNav();
   window.addEventListener("beforeunload",stopMicrophone);
-  // Try loading the model on page load so the test panel can show readiness.
+  // Tải model sớm để panel test hiện trạng thái sẵn sàng.
   loadModel().catch(err=>console.warn("Model not ready yet:",err.message));
 })();

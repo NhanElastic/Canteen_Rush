@@ -1,0 +1,167 @@
+
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101014">
+  <meta name="description" content="Canteen Rush AI — nghe nhanh, gọi đúng, phục vụ kịp giờ cao điểm.">
+  <title>Canteen Rush AI — Voice-powered Canteen Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+</head>
+<body>
+  <div class="noise"></div><div class="glow glow-a"></div><div class="glow glow-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#home"><span class="brand-logo">CR<span>!</span></span><span>CANTEEN<span class="brand-accent">RUSH</span><small>VOICE AI GAME</small></span></a>
+    <button class="menu-toggle" id="menuToggle" aria-label="Mở menu">☰</button>
+    <nav id="nav">
+      <a href="#about">Giới thiệu</a><a href="#experience">Trải nghiệm</a><a href="#guide">Hướng dẫn</a><a href="#limits">AI sai khi nào?</a><a href="#team">Đội ngũ</a>
+    </nav>
+    <a class="header-cta" href="#experience">VÀO CA LÀM <span>↗</span></a>
+  </header>
+
+  <main>
+    <section class="hero wrap" id="home">
+      <div class="hero-copy">
+        <div class="eyebrow"><i></i> 11:30 AM · CANTEEN IS RUSHING</div>
+        <h1>NGHE NHANH.<br><span class="orange-text">GỌI ĐÚNG.</span><br>PHỤC VỤ KỊP!</h1>
+        <p class="hero-lead">Giờ cao điểm đã đến! Khách đang xếp hàng và bạn là nhân viên phục vụ duy nhất. Lắng nghe yêu cầu, dùng giọng nói để gọi món — AI sẽ nhận diện ngay trên thiết bị của bạn.</p>
+        <div class="hero-buttons"><a class="btn btn-primary" href="#experience">BẮT ĐẦU CA LÀM <b>→</b></a><a class="btn btn-outline" href="#about">TÌM HIỂU DỰ ÁN</a></div>
+        <div class="hero-metrics"><div><strong>1.2s</strong><span>KHUNG ÂM THANH</span></div><i></i><div><strong>60%</strong><span>NGƯỠNG XÁC NHẬN</span></div><i></i><div><strong>ON-DEVICE</strong><span>AI INFERENCE</span></div></div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-ring ring-1"></div><div class="hero-ring ring-2"></div>
+        <div class="counter-card">
+          <div class="counter-head"><span>● LIVE ORDER</span><span>TABLE #03</span></div>
+          <div class="customer">🧑🏻‍🍳</div>
+          <div class="speech">“Cho mình một phần <b>CƠM TẤM!</b>”</div>
+          <div class="patience-label"><span>PATIENCE</span><b>02.4s</b></div><div class="patience"><i></i></div>
+          <div class="waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="ai-chip"><b>AI HEARD</b><span>com_tam · 96.8%</span></div>
+        </div>
+        <div class="float-tag tag-a">🎙 VOICE CONTROL</div><div class="float-tag tag-b">⚡ EDGE AI / WASM</div><div class="spark">✳</div>
+      </div>
+      <a class="scroll" href="#about">SCROLL TO EXPLORE <span>↓</span></a>
+    </section>
+
+    <section class="wrap section" id="about">
+      <div class="section-title"><div><div class="eyebrow">01 / ABOUT THE PROJECT</div><h2>WELCOME TO <span class="orange-text">CANTEEN RUSH AI</span></h2></div><p>Mini game tương tác giọng nói, kết hợp Deep Learning và trải nghiệm Web trên di động.</p></div>
+      <div class="about-layout">
+        <article class="about-feature"><div class="big-icon">🎧</div><span class="kicker">YOUR VOICE IS YOUR CONTROLLER</span><h3>Không cần chạm.<br>Chỉ cần lên tiếng!</h3><p>Canteen Rush AI là trò chơi mô phỏng quầy căng-tin vào khung giờ cao điểm 11h30. Khách liên tục gọi món; bạn phải hô đúng tên món có trong thực đơn hoặc nói “Không có!” nếu khách gọi món ngoài thực đơn.</p><a href="#experience">THỬ SỨC NGAY <b>↗</b></a><div class="feature-bg">RUSH</div></article>
+        <div class="value-cards">
+          <article><span class="value-icon orange">◉</span><h3>Keyword Spotting</h3><p>Nhận diện từ khóa giọng nói tiếng Việt theo thời gian thực.</p></article>
+          <article><span class="value-icon purple">ϟ</span><h3>Edge AI</h3><p>Chạy mô hình ONNX trực tiếp trong trình duyệt bằng WebAssembly.</p></article>
+          <article><span class="value-icon green">⌁</span><h3>Privacy-first</h3><p>Âm thanh được xử lý ngay trên thiết bị, không cần gửi lên backend.</p></article>
+          <article><span class="value-icon yellow">★</span><h3>Learn by Playing</h3><p>Vừa chơi game, vừa khám phá cách AI hiểu giọng nói.</p></article>
+        </div>
+      </div>
+      <div class="audience"><span>MADE FOR</span><b>AI EXPLORERS</b><i>✳</i><b>STUDENTS</b><i>✳</i><b>GAMERS</b><i>✳</i><b>TECH LOVERS</b></div>
+    </section>
+
+    <section class="experience section" id="experience">
+      <div class="wrap">
+        <div class="section-title"><div><div class="eyebrow">02 / PLAY & EXPERIMENT</div><h2>CHỌN CHẾ ĐỘ <span class="orange-text">CỦA BẠN</span></h2></div><p>Thử thách phản xạ trong game hoặc kiểm tra khả năng nhận diện của mô hình.</p></div>
+        <div class="mode-tabs" role="tablist"><button class="mode-tab active" data-mode="game" role="tab" aria-selected="true">🎮 CANTEEN RUSH GAME</button><button class="mode-tab" data-mode="test" role="tab" aria-selected="false">🎙 TEST AI</button></div>
+
+        <section class="mode-panel active" id="gameMode">
+          <div class="game-topline"><span><i class="live-dot"></i> LUNCH RUSH · SHIFT 01</span><span id="gameState">READY TO START</span></div>
+          <div class="game-layout">
+            <div class="game-screen">
+              <div class="game-hud"><div><small>SCORE</small><strong id="score">000</strong></div><div><small>COMBO</small><strong id="combo">x0</strong></div><div><small>MISTAKES</small><strong id="mistakes">0 / 3</strong></div></div>
+              <div class="canteen-scene">
+                <div class="scene-sign">CANTEEN <b>RUSH!</b><small>OPEN · 11:30 AM</small></div>
+                <div class="customer-avatar" id="customerAvatar">🧑🏻</div>
+                <div class="order-bubble"><small>CUSTOMER ORDER</small><strong id="orderText">Sẵn sàng nhận đơn?</strong><span id="orderHint">Nhấn “Bắt đầu chơi” để vào ca</span></div>
+                <div class="counter-line"></div><div class="counter-front"><span>🍜</span><span>🥤</span><span>🍱</span></div>
+              </div>
+              <div class="patience-row"><span>KHÁCH ĐANG CHỜ</span><div class="patience-track"><i id="gamePatience"></i></div><b id="patienceTime">—</b></div>
+              <div class="game-actions"><button class="btn btn-primary" id="startGame">▶ BẮT ĐẦU CHƠI</button><button class="btn btn-outline" id="endGame" disabled>KẾT THÚC</button></div>
+              <p class="game-message" id="gameMessage" aria-live="polite">Bật microphone để sẵn sàng nhận đơn hàng bằng giọng nói.</p>
+            </div>
+            <aside class="voice-console">
+              <div class="console-head"><span>🎙 VOICE CONSOLE</span><span id="micState">MIC OFF</span></div>
+              <div class="mic-orb" id="micOrb"><span>🎙</span></div>
+              <div class="wave-live" id="waveLive"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="rms-line"><span>INPUT LEVEL · RMS</span><b id="rmsValue">0.000</b></div><div class="rms-track"><i id="rmsBar"></i></div>
+              <div class="last-detection"><small>LAST DETECTION</small><strong id="lastLabel">—</strong><span id="lastConfidence">Chưa có kết quả</span></div>
+              <button class="btn btn-outline full" id="enableMic">BẬT MICROPHONE</button>
+              <p class="console-note">Mic hoạt động sau khi bạn cấp quyền. AI xử lý âm thanh ngay trên trình duyệt.</p>
+            </aside>
+          </div>
+        </section>
+
+        <section class="mode-panel" id="testMode" hidden>
+          <div class="test-layout">
+            <div class="test-main">
+              <div class="test-intro"><span class="kicker">MODEL DIAGNOSTICS</span><h3>AI ĐANG NGHE GÌ?</h3><p>Đọc một từ khóa trong danh sách hoặc nói một món ăn ngoài thực đơn để quan sát phân phối xác suất của mô hình.</p></div>
+              <div class="test-controls"><button class="btn btn-primary" id="testMic">🎙 BẬT MICROPHONE</button><span id="testStatus">MODEL NOT LOADED</span></div>
+              <div class="probability-title"><b>CLASS PROBABILITIES</b><span>LIVE OUTPUT</span></div>
+              <div id="probabilityList" class="probability-list">
+                <div class="prob-row"><span>banh_mi</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>bun_cha</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>coca</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>com_tam</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>ga_ran</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>goi_cuon</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>khong_co</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>mien_ga</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>nem_ran</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>pepsi</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>tra_da</span><div><i></i></div><b>—</b></div>
+                <div class="prob-row"><span>unknown</span><div><i></i></div><b>—</b></div>
+              </div>
+              <div class="threshold"><span>CONFIDENCE THRESHOLD</span><strong>60%</strong><div class="threshold-track"><i></i></div></div>
+            </div>
+            <aside class="test-side"><div class="side-card"><small>MODEL STATUS</small><strong id="modelStatus">NOT LOADED</strong><p id="modelMessage">Đang chờ tải model ONNX.</p></div><div class="side-card"><small>INPUT SPECIFICATION</small><ul><li>Mono · 16,000 Hz</li><li>1.2 seconds / 19,200 samples</li><li>Raw waveform input · [1, 19200]</li><li>Internal Log-Mel · 64 bands</li><li>Inference every 250 ms</li></ul></div><div class="side-card"><small>DETECTION RULE</small><strong>≥ 60%</strong><p>Chỉ xác nhận từ khóa khi xác suất dự đoán đạt ngưỡng. “khong_co” dùng cho câu từ chối; “unknown” dùng cho từ/cụm từ ngoài các lớp đã học.</p></div></aside>
+          </div>
+        </section>
+        <div class="experience-foot"><span>ONNX RUNTIME WEB · WASM</span><span>YOUR AUDIO STAYS ON DEVICE</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="guide">
+      <div class="section-title"><div><div class="eyebrow">03 / HOW TO PLAY</div><h2>3 BƯỚC ĐỂ <span class="orange-text">PHỤC VỤ!</span></h2></div><p>Đứng gần micro, nói rõ từ khóa và phản xạ trước khi khách hết kiên nhẫn.</p></div>
+      <div class="steps">
+        <article><b>01</b><div class="step-emoji">🎙️</div><h3>Bật microphone</h3><p>Mở website bằng HTTPS, nhấn bật microphone và cấp quyền thu âm cho trình duyệt.</p><small>ALLOW MICROPHONE</small></article>
+        <article><b>02</b><div class="step-emoji">🗣️</div><h3>Hô đúng từ khóa</h3><p>Đưa miệng cách micro khoảng 15–30 cm. Nói rõ “Bánh mì”, “Bún chả”, “Coca”, “Cơm tấm”, “Gà rán”, “Gỏi cuốn”, “Không có”, “Miến gà”, “Nem rán”, “Pepsi” hoặc “Trà đá”.</p><small>SPEAK CLEARLY</small></article>
+        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Trong game, gọi món đúng yêu cầu trước khi thanh kiên nhẫn của khách cạn. Đạt confidence từ 60% để được xác nhận.</p><small>BEAT THE RUSH</small></article>
+      </div>
+      <div class="tip-box"><span>✦</span><div><b>PRO TIPS — GIÚP AI NGHE CHÍNH XÁC HƠN</b><p>Giữ khoảng cách ổn định · Tránh nói chồng từ · Hạn chế tiếng ồn nền · Không che micro · Nói đủ âm đầu và thanh điệu.</p></div></div>
+    </section>
+
+    <section class="limits section" id="limits">
+      <div class="wrap">
+        <div class="section-title"><div><div class="eyebrow">04 / KNOW THE LIMITS</div><h2>AI CŨNG CÓ LÚC <span class="orange-text">NGHE NHẦM!</span></h2></div><p>Nhóm đã xác định các tình huống khiến mô hình Keyword Spotting dễ nhầm lẫn.</p></div>
+        <div class="failure-grid">
+          <article><span>01</span><div class="failure-icon">🗯️</div><h3>“Không có!” vs các từ khóa khác</h3><p>Cụm từ “Không có” có thể bị nhầm khi người nói nuốt âm đầu, nói quá nhanh hoặc môi trường có nhiều tiếng ồn.</p><small>SIMILAR SOUND PATTERNS</small></article>
+          <article><span>02</span><div class="failure-icon">🔊</div><h3>Từ lạ ngoài tập huấn luyện</h3><p>Những từ chưa xuất hiện trong dữ liệu được mô hình dự đoán vào lớp “unknown”. Tuy nhiên, mô hình vẫn có thể nhầm chúng sang một từ khóa đã học.</p><small>OUT-OF-VOCABULARY</small></article>
+          <article><span>03</span><div class="failure-icon">⏱️</div><h3>Nói dính hai câu liên tiếp</h3><p>Khi hai câu xuất hiện quá gần nhau, cửa sổ âm thanh 1.2 giây có thể chứa nhiều từ khóa cùng lúc, làm giảm độ tin cậy của dự đoán.</p><small>CONTINUOUS SPEECH OVERLAP</small></article>
+          <article><span>04</span><div class="failure-icon">🌪️</div><h3>Tiếng ồn và khoảng cách</h3><p>Tiếng quạt, tiếng trò chuyện, đứng xa micro hoặc nói quá nhỏ làm tín hiệu giọng nói khó phân biệt và có thể khiến mô hình dự đoán sai.</p><small>NOISY ENVIRONMENT</small></article>
+        </div>
+        <div class="results-note"><b>MODEL V2</b><span>Mô hình DS-CNN đạt <strong>67.8%</strong> accuracy trên tập validation gồm 90 mẫu âm thanh (61/90 dự đoán đúng). Kết quả có thể thay đổi khi kiểm thử với người nói, micro và môi trường thực tế khác.</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="team">
+      <div class="section-title"><div><div class="eyebrow">05 / THE CREW</div><h2>MEET THE <span class="orange-text">TEAM</span></h2></div><p>Năm thành viên, một mục tiêu: biến AI thành trải nghiệm tương tác thú vị.</p></div>
+      <div class="team-grid">
+        <article><div class="avatar avatar-orange">👨🏻‍💻</div><div><small>TEAM LEADER · AI ENGINEER</small><h3>Võ Thành Nhân</h3><p>Kiến trúc mô hình, huấn luyện và tối ưu ONNX Runtime Web.</p></div></article>
+        <article><div class="avatar avatar-purple">💻</div><div><small>WEB DEVELOPER</small><h3>Thành viên 2</h3><p>Giao diện responsive, game loop và tương tác người dùng.</p></div></article>
+        <article><div class="avatar avatar-green">🎧</div><div><small>DATA COORDINATOR</small><h3>Thành viên 3</h3><p>Thu thập, làm sạch và quản lý dữ liệu âm thanh.</p></div></article>
+        <article><div class="avatar avatar-yellow">🧪</div><div><small>QA · TESTER</small><h3>Thành viên 4</h3><p>Kiểm thử mô hình, phân tích lỗi và đánh giá V1/V2.</p></div></article>
+        <article><div class="avatar avatar-blue">🎨</div><div><small>DESIGNER · TECH WRITER</small><h3>Thành viên 5</h3><p>Thiết kế poster, README và tài liệu dự án.</p></div></article>
+      </div>
+      <p class="team-note">Thay “Thành viên 2–5” bằng họ tên chính xác của các thành viên trong nhóm.</p>
+    </section>
+
+    <section class="closing wrap"><div class="closing-star">✳</div><div class="eyebrow">THE LUNCH RUSH STARTS NOW</div><h2>READY TO<br><span class="orange-text">SERVE THE RUSH?</span></h2><a class="btn btn-primary" href="#experience">VÀO CA LÀM NGAY <b>→</b></a></section>
+  </main>
+  <footer><a class="brand" href="#home"><span class="brand-logo">CR<span>!</span></span><span>CANTEEN<span class="brand-accent">RUSH</span><small>VOICE AI GAME</small></span></a><p>CSC00004 · Đồ án 2 · Khoa CNTT — HCMUS</p><a href="#home">BACK TO TOP ↑</a></footer>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@ PROJECT_ROOT = TRAINING_ROOT.parent
 
 # Cấu hình tín hiệu âm thanh
 SAMPLE_RATE = 16000
-WINDOW_SEC = 2.0
+WINDOW_SEC = 1.2
 NUM_SAMPLES = int(SAMPLE_RATE * WINDOW_SEC)  # 19,200 mẫu
 VALID_EXTS = {".wav", ".m4a", ".mp3", ".ogg", ".flac", ".aac"}
 

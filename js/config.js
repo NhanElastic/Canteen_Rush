@@ -1,23 +1,28 @@
+
 /*
  * CANTEEN RUSH AI — MODEL CONFIG
  *
- * Model assets expected:
- *   model/canteen_rush.onnx
- *   model/labels.json
+ * Model assets:
+ *   public/model/canteen_rush.onnx
+ *   public/model/labels.json
  *
- * IMPORTANT:
- * The project brief contains an inconsistency in the illustrative class table.
- * This demo reads labels.json as the source of truth for model output order.
- * The game class IDs below follow the five gameplay labels described in sections 4–5.
+ * ONNX input: raw waveform [1, 19200]
+ * ONNX output: 12 logits
  */
 window.CANTEEN_RUSH_CONFIG = {
   modelUrl: "public/model/canteen_rush.onnx",
   labelsUrl: "public/model/labels.json",
+
   sampleRate: 16000,
   windowSeconds: 1.2,
+  windowSamples: 19200,
+
   inferenceEveryMs: 250,
   rmsThreshold: 0.012,
-  confidenceThreshold: 0.72,
+
+  // Ngưỡng khởi đầu để thử nghiệm; cần hiệu chỉnh bằng audio thực tế.
+  confidenceThreshold: 0.60,
+
   nFft: 512,
   winLength: 400,
   hopLength: 160,
@@ -25,23 +30,27 @@ window.CANTEEN_RUSH_CONFIG = {
   minFrequency: 80,
   maxFrequency: 7600,
 
-  // Gameplay labels described in the game design and test plan.
+  // Các món có thể xuất hiện trong menu.
   menuLabels: [
-  "banh_mi",
-  "bun_cha",
-  "coca",
-  "com_tam",
-  "ga_ran",
-  "goi_cuon",
-  "mien_ga",
-  "nem_ran",
-  "pepsi",
-  "tra_da",
-],
-  rejectLabel: "khong_co",
-  noiseLabel:   "unknown",
+    "banh_mi",
+    "bun_cha",
+    "coca",
+    "com_tam",
+    "ga_ran",
+    "goi_cuon",
+    "mien_ga",
+    "nem_ran",
+    "pepsi",
+    "tra_da",
+  ],
 
-  // Change this if the exported ONNX model expects a different input tensor.
-  // "logmel" creates [1, 1, 64, frames] from the 1.2s waveform.
+  // Người chơi nói "Không có!" khi khách gọi món ngoài menu.
+  rejectLabel: "khong_co",
+
+  // Món ăn/câu nói không thuộc các lớp đã định nghĩa.
+  unknownLabel: "unknown",
+
+  // Model tự tính Log-Mel bên trong ONNX.
+  // Không tính Log-Mel lần nữa ở JavaScript.
   inputType: "raw_audio"
 };

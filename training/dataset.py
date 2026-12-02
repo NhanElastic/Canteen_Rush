@@ -37,18 +37,22 @@ class CanteenAudioDataset(Dataset):
         return len(self.samples)
 
     def _augment(self, chunk: np.ndarray, is_unknown: bool) -> np.ndarray:
-        chunk = chunk * random.uniform(0.6, 1.4)
-
         if not is_unknown and self.noise_pool and random.random() < 0.5:
-            noise = random.choice(self.noise_pool)
-            noise_chunk = fit_to_window(noise, is_unknown=True, is_train=True)
-            chunk = chunk + noise_chunk * random.uniform(0.1, 0.35)
+            noise = fit_to_window(random.choice(self.noise_pool), is_unknown=True, is_train=True)
+            snr_db = random.uniform(5, 25)
+            sig_p = float(np.mean(chunk ** 2)) + 1e-10
+            noi_p = float(np.mean(noise ** 2)) + 1e-10
+            scale = np.sqrt(sig_p / (noi_p * 10 ** (snr_db / 10)))
+            chunk = chunk + noise * scale
 
         if random.random() < 0.6:
-            noise_std = random.uniform(0.001, 0.008)
-            chunk = chunk + np.random.normal(0.0, noise_std, size=NUM_SAMPLES).astype(np.float32)
+            peak = float(np.abs(chunk).max()) + 1e-6
+            chunk = chunk + np.random.normal(0.0, peak * random.uniform(0.002, 0.02), size=NUM_SAMPLES).astype(np.float32)
 
-        return np.clip(chunk, -1.0, 1.0)
+        peak = float(np.abs(chunk).max())
+        if peak > 1.0:
+            chunk = chunk / peak
+        return chunk.astype(np.float32)
 
     def __getitem__(self, index: int):
         wav, label, is_unknown = self.samples[index]

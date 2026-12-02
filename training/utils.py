@@ -82,28 +82,34 @@ def load_and_trim_audio(file_path: Path, is_unknown: bool = False) -> np.ndarray
         return None
 
     if not is_unknown:
-        trimmed, _ = librosa.effects.trim(wav, top_db=25)
-        if len(trimmed) >= 1600:
-            wav = trimmed
+        _, (start, end) = librosa.effects.trim(wav, top_db=35)
+        pad = int(0.1 * SAMPLE_RATE)
+        start = max(0, start - pad)
+        end = min(len(wav), end + pad)
+        if end - start >= 1600:
+            wav = wav[start:end]
 
     return wav.astype(np.float32)
 
+def _noise_fill(peak: float, is_train: bool) -> np.ndarray:
+    rel = random.uniform(0.005, 0.03) if is_train else 0.015
+    return (np.random.randn(NUM_SAMPLES) * peak * rel).astype(np.float32)
+
 def fit_to_window(wav: np.ndarray, is_unknown: bool = False, is_train: bool = False) -> np.ndarray:
-    if is_unknown:
-        if len(wav) >= NUM_SAMPLES:
-            start = random.randint(0, len(wav) - NUM_SAMPLES) if is_train else 0
-            return wav[start : start + NUM_SAMPLES].copy()
-        tiled = np.tile(wav, math.ceil(NUM_SAMPLES / len(wav)))
-        return tiled[:NUM_SAMPLES].copy()
-
     if len(wav) >= NUM_SAMPLES:
-        start = random.randint(0, len(wav) - NUM_SAMPLES) if is_train else (len(wav) - NUM_SAMPLES) // 2
-        return wav[start : start + NUM_SAMPLES].copy()
+        slack = len(wav) - NUM_SAMPLES
+        if is_unknown:
+            start = random.randint(0, slack) if is_train else 0
+        else:
+            # Lệch về cuối: phần quyết định của cụm nằm ở cuối
+            start = random.randint(slack // 2, slack) if is_train else slack // 2
+        return wav[start:start + NUM_SAMPLES].copy()
 
-    out = np.zeros(NUM_SAMPLES, dtype=np.float32)
+    peak = float(np.abs(wav).max()) + 1e-6
+    out = _noise_fill(peak, is_train)
     max_offset = NUM_SAMPLES - len(wav)
-    offset = random.randint(0, max_offset) if is_train else (max_offset // 2)
-    out[offset : offset + len(wav)] = wav
+    offset = random.randint(0, max_offset) if is_train else max_offset // 2
+    out[offset:offset + len(wav)] = wav
     return out
 
 def set_seed(seed: int):

@@ -43,14 +43,13 @@ class SpecAugment(nn.Module):
     def forward(self, spec: torch.Tensor) -> torch.Tensor:
         if not self.training:
             return spec
-        _, _, n_mels, n_steps = spec.shape
+        B, _, n_mels, n_steps = spec.shape
         out = spec.clone()
-
-        f = random.randint(0, self.freq_mask_param)
-        f0 = random.randint(0, max(0, n_mels - f))
-        out[:, :, f0 : f0 + f, :] = 0.0
-
-        t = random.randint(0, self.time_mask_param)
-        t0 = random.randint(0, max(0, n_steps - t))
-        out[:, :, :, t0 : t0 + t] = 0.0
+        for b in range(B):
+            f = random.randint(0, self.freq_mask_param)
+            f0 = random.randint(0, max(0, n_mels - f))
+            out[b, :, f0:f0 + f, :] = 0.0
+            t = random.randint(0, self.time_mask_param)
+            t0 = random.randint(0, max(0, n_steps - t))
+            out[b, :, :, t0:t0 + t] = 0.0
         return out

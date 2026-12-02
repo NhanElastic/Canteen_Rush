@@ -22,15 +22,18 @@ LEARNING_RATE = 1e-3
 SEED = 42
 
 KEYWORDS = [
-    "pho",
-    "banh_mi",
-    "com_tam",
-    "bun_cha",
-    "goi_cuon",
-    "nem_ran",
-    "coca",
-    "pepsi",
-    "tra_da",
-    "mien_ga",
+  "banh_mi",
+  "bun_cha",
+  "coca",
+  "com_tam",
+  "goi_cuon",
+  "mien_ga",
+  "nem_ran",
+  "pepsi",
+  "ga_ran",
+  "tra_da",
+  "khong_co",
+  "unknown"
 ]
-ALL_CLASSES = sorted(KEYWORDS + ["unknown"])
+
+ALL_CLASSES = sorted(set(KEYWORDS))

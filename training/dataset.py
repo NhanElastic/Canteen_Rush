@@ -15,7 +15,6 @@ class CanteenAudioDataset(Dataset):
         self.is_train = is_train
         self.file_paths = []
         self.samples: list[tuple[np.ndarray, int, bool]] = []
-        self.noise_pool: list[np.ndarray] = []
 
         for cls_name in class_names:
             cls_dir = split_dir / cls_name
@@ -29,26 +28,25 @@ class CanteenAudioDataset(Dataset):
                 wav = load_and_trim_audio(audio_file, is_unknown=is_unknown)
                 if wav is None:
                     continue
-                if is_unknown:
-                    self.noise_pool.append(wav)
                 self.samples.append((wav, self.class_to_idx[cls_name], is_unknown))
 
     def __len__(self):
         return len(self.samples)
 
     def _augment(self, chunk: np.ndarray, is_unknown: bool) -> np.ndarray:
-        chunk = chunk * random.uniform(0.6, 1.4)
+        chunk = chunk * random.uniform(0.7, 1.3)
 
-        if not is_unknown and self.noise_pool and random.random() < 0.5:
-            noise = random.choice(self.noise_pool)
-            noise_chunk = fit_to_window(noise, is_unknown=True, is_train=True)
-            chunk = chunk + noise_chunk * random.uniform(0.1, 0.35)
+        if random.random() < 0.5:
+            noise_std = random.uniform(0.001, 0.005)
+            noise = np.random.normal(
+                0.0,
+                noise_std,
+                size=chunk.shape
+            ).astype(np.float32)
 
-        if random.random() < 0.6:
-            noise_std = random.uniform(0.001, 0.008)
-            chunk = chunk + np.random.normal(0.0, noise_std, size=NUM_SAMPLES).astype(np.float32)
+            chunk = chunk + noise
 
-        return np.clip(chunk, -1.0, 1.0)
+        return np.clip(chunk, -1.0, 1.0).astype(np.float32)
 
     def __getitem__(self, index: int):
         wav, label, is_unknown = self.samples[index]

@@ -16,14 +16,22 @@ class DSConvBlock(nn.Module):
             nn.ReLU(inplace=True),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.pointwise(self.depthwise(x))
+    def forward(self, waveform: torch.Tensor) -> torch.Tensor:
+        spec = self.frontend(waveform)
+
+        if self.training:
+            spec = self.spec_aug(spec)
+
+        feat = self.stem(spec)
+        feat = self.blocks(feat)
+
+        return self.classifier(feat)
 
 
 class DSCNN(nn.Module):
-    def __init__(self, num_classes: int, channels: int = 128):
+    def __init__(self, num_classes: int, channels: int = 64):
         super().__init__()
-        self.frontend = LogMelExtractor()
+        self.frontend = LogMelExtractor(use_inst_norm=False)
         self.spec_aug = SpecAugment()
 
         self.stem = nn.Sequential(

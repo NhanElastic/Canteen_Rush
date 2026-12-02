@@ -8,6 +8,7 @@ import librosa
 import numpy as np
 import torch
 import torch.nn as nn
+import subprocess
 
 from training.config import (
     DATA_ROOT,
@@ -18,6 +19,20 @@ from training.config import (
     SEED,
     VALID_EXTS,
 )
+
+def convert_to_wav_16k(src: Path, dst: Path):
+    """Chuyển mọi định dạng (wav, m4a, mp3, ogg, flac, aac) về WAV 16 kHz mono."""
+    try:
+        subprocess.run(
+            ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(src),
+             "-ac", "1", "-ar", str(SAMPLE_RATE), str(dst)],
+            check=True,
+        )
+    except FileNotFoundError:
+        raise RuntimeError("Không tìm thấy ffmpeg. Hãy cài ffmpeg rồi chạy lại.")
+    except subprocess.CalledProcessError:
+        dst.unlink(missing_ok=True)  # xóa file dở dang do ffmpeg để lại
+        raise
 
 
 def split_audio_dataset(
@@ -40,9 +55,9 @@ def split_audio_dataset(
         print(f"Không tìm thấy thư mục lớp trong '{source_dir}'.")
         return
 
-    total_train, total_val = 0, 0
-    print(f"{'Lớp (Class)':<18} | {'Tổng':>5} | {'Train (80%)':>11} | {'Val (20%)':>9}")
-    print("-" * 54)
+    total_all, total_train, total_val, total_bad = 0, 0, 0, 0
+    print(f"{'Lớp (Class)':<18} | {'Tổng':>5} | {'Train (80%)':>11} | {'Val (20%)':>9} | {'Lỗi':>4}")
+    print("-" * 60)
 
     for class_dir in class_dirs:
         class_name = class_dir.name
@@ -51,7 +66,7 @@ def split_audio_dataset(
         )
 
         if not files:
-            print(f"{class_name:<18} | {'0':>5} | {'0':>11} | {'0':>9}  (Trống)")
+            print(f"{class_name:<18} | {'0':>5} | {'0':>11} | {'0':>9} | {'0':>4}  (Trống)")
             continue
 
         random.shuffle(files)
@@ -59,22 +74,31 @@ def split_audio_dataset(
         if split_index == len(files) and len(files) > 1:
             split_index -= 1
 
-        train_files = files[:split_index]
-        val_files = files[split_index:]
+        subsets = {"train": files[:split_index], "val": files[split_index:]}
+        ok = {"train": 0, "val": 0}
+        bad = 0
 
-        for subset_name, subset_files in [("train", train_files), ("val", val_files)]:
+        for subset_name, subset_files in subsets.items():
             subset_dir = output_dir / subset_name / class_name
             subset_dir.mkdir(parents=True, exist_ok=True)
-            for i, src_file in enumerate(subset_files, start=1):
-                safe_name = f"{class_name}_{i:03d}{src_file.suffix.lower()}"
-                shutil.copy2(src_file, subset_dir / safe_name)
+            for src_file in subset_files:
+                # Đặt tên theo số file đã chuyển thành công, không bị hở số
+                safe_name = f"{class_name}_{ok[subset_name] + 1:03d}.wav"
+                try:
+                    convert_to_wav_16k(src_file, subset_dir / safe_name)
+                    ok[subset_name] += 1
+                except subprocess.CalledProcessError:
+                    bad += 1
+                    print(f"Bỏ qua file lỗi: {src_file}")
 
-        total_train += len(train_files)
-        total_val += len(val_files)
-        print(f"{class_name:<18} | {len(files):>5} | {len(train_files):>11} | {len(val_files):>9}")
+        total_all += len(files)
+        total_train += ok["train"]
+        total_val += ok["val"]
+        total_bad += bad
+        print(f"{class_name:<18} | {len(files):>5} | {ok['train']:>11} | {ok['val']:>9} | {bad:>4}")
 
-    print("-" * 54)
-    print(f"{'Tổng cộng (Total)':<18} | {total_train + total_val:>5} | {total_train:>11} | {total_val:>9}")
+    print("-" * 60)
+    print(f"{'Tổng cộng (Total)':<18} | {total_all:>5} | {total_train:>11} | {total_val:>9} | {total_bad:>4}")
 
 def load_and_trim_audio(file_path: Path, is_unknown: bool = False) -> np.ndarray | None:
     wav, _ = librosa.load(file_path, sr=SAMPLE_RATE, mono=True)
@@ -82,28 +106,34 @@ def load_and_trim_audio(file_path: Path, is_unknown: bool = False) -> np.ndarray
         return None
 
     if not is_unknown:
-        trimmed, _ = librosa.effects.trim(wav, top_db=25)
-        if len(trimmed) >= 1600:
-            wav = trimmed
+        _, (start, end) = librosa.effects.trim(wav, top_db=35)
+        pad = int(0.1 * SAMPLE_RATE)
+        start = max(0, start - pad)
+        end = min(len(wav), end + pad)
+        if end - start >= 1600:
+            wav = wav[start:end]
 
     return wav.astype(np.float32)
 
+def _noise_fill(peak: float, is_train: bool) -> np.ndarray:
+    rel = random.uniform(0.005, 0.03) if is_train else 0.015
+    return (np.random.randn(NUM_SAMPLES) * peak * rel).astype(np.float32)
+
 def fit_to_window(wav: np.ndarray, is_unknown: bool = False, is_train: bool = False) -> np.ndarray:
-    if is_unknown:
-        if len(wav) >= NUM_SAMPLES:
-            start = random.randint(0, len(wav) - NUM_SAMPLES) if is_train else 0
-            return wav[start : start + NUM_SAMPLES].copy()
-        tiled = np.tile(wav, math.ceil(NUM_SAMPLES / len(wav)))
-        return tiled[:NUM_SAMPLES].copy()
-
     if len(wav) >= NUM_SAMPLES:
-        start = random.randint(0, len(wav) - NUM_SAMPLES) if is_train else (len(wav) - NUM_SAMPLES) // 2
-        return wav[start : start + NUM_SAMPLES].copy()
+        slack = len(wav) - NUM_SAMPLES
+        if is_unknown:
+            start = random.randint(0, slack) if is_train else 0
+        else:
+            # Lệch về cuối: phần quyết định của cụm nằm ở cuối
+            start = random.randint(slack // 2, slack) if is_train else slack // 2
+        return wav[start:start + NUM_SAMPLES].copy()
 
-    out = np.zeros(NUM_SAMPLES, dtype=np.float32)
+    peak = float(np.abs(wav).max()) + 1e-6
+    out = _noise_fill(peak, is_train)
     max_offset = NUM_SAMPLES - len(wav)
-    offset = random.randint(0, max_offset) if is_train else (max_offset // 2)
-    out[offset : offset + len(wav)] = wav
+    offset = random.randint(0, max_offset) if is_train else max_offset // 2
+    out[offset:offset + len(wav)] = wav
     return out
 
 def set_seed(seed: int):

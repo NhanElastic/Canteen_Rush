@@ -127,6 +127,41 @@
     return output;
   }
 
+  // Resample dạng stream có lọc thông thấp (windowed-sinc, cửa sổ Hann).
+  // Giữ lại phần mẫu cuối của mỗi block để các block nối liền, không bị lỗi ở biên.
+  function createResampler(inRate, outRate, halfTaps=16) {
+    if(inRate===outRate)return block=>block;
+    const ratio=inRate/outRate;
+    const cutoff=(1/ratio)*0.94; // cắt ở khoảng 94% Nyquist của đầu ra, tính theo tần số đầu vào
+    const span=halfTaps*Math.max(1,ratio);
+    let hist=new Float32Array(0);
+    let pos=0;
+    return block=>{
+      const buf=new Float32Array(hist.length+block.length);
+      buf.set(hist);
+      buf.set(block,hist.length);
+      const out=[];
+      while(pos+span+1<buf.length){
+        const lo=Math.max(0,Math.ceil(pos-span));
+        const hi=Math.floor(pos+span);
+        let sum=0;
+        for(let i=lo;i<=hi;i++){
+          const t=i-pos;
+          const a=Math.PI*cutoff*t;
+          const sinc=Math.abs(a)<1e-8?1:Math.sin(a)/a;
+          const win=0.5+0.5*Math.cos(Math.PI*t/span);
+          sum+=buf[i]*cutoff*sinc*win;
+        }
+        out.push(sum);
+        pos+=ratio;
+      }
+      const keepFrom=Math.max(0,Math.floor(pos-span)-1);
+      hist=buf.slice(keepFrom);
+      pos-=keepFrom;
+      return Float32Array.from(out);
+    };
+  }
+
   // ===== Pre-roll =====
   function clearPreRoll() {
     state.preRoll.fill(0);
@@ -481,17 +516,20 @@
     if(state.audioContext){state.audioContext.close();state.audioContext=null;}
   }
 
-  // Ưu tiên AudioContext 16 kHz để trình duyệt tự resample chất lượng cao.
-  // Nếu không được (một số bản Firefox), dùng sample rate mặc định và resample tuyến tính.
+  // Mặc định: AudioContext 16 kHz (trình duyệt tự resample, acc cao nhất khi thử).
+  // Nếu không tạo được, hoặc mở trang với ?ctx=default, dùng context của thiết bị
+  // rồi resample có lọc về 16 kHz.
   function createAudioGraph(stream) {
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const forceDefault=new URLSearchParams(location.search).get("ctx")==="default";
     let ctx=null;
     try{
-      ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:C.sampleRate});
+      if(forceDefault)throw new Error("ctx=default");
+      ctx=new AC({sampleRate:C.sampleRate});
       state.source=ctx.createMediaStreamSource(stream);
     }catch(err){
-      console.warn("AudioContext 16 kHz không dùng được, chuyển sang resample thủ công:",err.message);
       if(ctx)ctx.close();
-      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      ctx=new AC();
       state.source=ctx.createMediaStreamSource(stream);
     }
     state.audioContext=ctx;
@@ -532,6 +570,7 @@
       if(cancelled()){releaseAudio();return;}
       console.log("AudioContext sample rate:",ctx.sampleRate);
 
+      const resample=createResampler(ctx.sampleRate,C.sampleRate);
       state.processor=ctx.createScriptProcessor(2048,1,1);
 
       clearPreRoll();
@@ -544,7 +583,13 @@
         if(!state.running)return;
 
         const input=event.inputBuffer.getChannelData(0);
-        const samples=resampleLinear(input,ctx.sampleRate,C.sampleRate);
+        const resampled=resample(input);
+        if(resampled.length===0)return;
+
+        // Khuếch đại số để VAD nhạy hơn. Model có InstanceNorm nên không bị ảnh hưởng.
+        const gain=C.micGain||1;
+        const samples=new Float32Array(resampled.length);
+        for(let i=0;i<resampled.length;i++)samples[i]=resampled[i]*gain;
         const level=rms(samples);
 
         setText("rmsValue",level.toFixed(3));

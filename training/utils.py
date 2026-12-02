@@ -9,6 +9,9 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+import subprocess
+import soundfile as sf
+
 from training.config import (
     DATA_ROOT,
     EXPORT_DIR,
@@ -76,40 +79,56 @@ def split_audio_dataset(
     print("-" * 54)
     print(f"{'Tổng cộng (Total)':<18} | {total_train + total_val:>5} | {total_train:>11} | {total_val:>9}")
 
-
-def load_and_trim_audio(
-    file_path: Path,
-    is_unknown: bool = False
-) -> np.ndarray | None:
+def load_and_trim_audio(file_path, is_unknown=False):
+    file_path = Path(file_path)
     try:
-        wav, _ = librosa.load(
-            str(file_path),
-            sr=SAMPLE_RATE,
-            mono=True
-        )
-        if wav is None or len(wav) < 1600:
-            return None
-
-        wav = np.nan_to_num(
-            wav,
-            nan=0.0,
-            posinf=0.0,
-            neginf=0.0
-        ).astype(np.float32)
-
-        if not is_unknown:
-            trimmed, _ = librosa.effects.trim(
-                wav,
-                top_db=25
+        try:
+            wav, sr = sf.read(
+                str(file_path),
+                dtype="float32",
+                always_2d=False,
             )
+            if wav.ndim == 2:
+                wav = wav.mean(axis=1)
+            if sr != SAMPLE_RATE:
+                wav = librosa.resample(
+                    wav,
+                    orig_sr=sr,
+                    target_sr=SAMPLE_RATE,
+                )
 
-            if len(trimmed) >= 1600:
-                wav = trimmed
-
+        except Exception:
+            result = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v", "error",
+                    "-i", str(file_path),
+                    "-f", "f32le",
+                    "-acodec", "pcm_f32le",
+                    "-ac", "1",
+                    "-ar", str(SAMPLE_RATE),
+                    "pipe:1",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=True,
+            )
+            wav = np.frombuffer(
+                result.stdout,
+                dtype="<f4",
+            ).copy()
+        if len(wav) < 1600:
+            return None
+        if not is_unknown:
+            wav, _ = librosa.effects.trim(
+                wav,
+                top_db=25,
+            )
+        if len(wav) < 1600:
+            return None
         return wav.astype(np.float32)
-
     except Exception as e:
-        print(f"[AUDIO ERROR] {file_path}: {e}")
+        print(f"[WARNING] Cannot load {file_path}: {e}")
         return None
 
 def fit_to_window(wav: np.ndarray, is_unknown: bool = False, is_train: bool = False) -> np.ndarray:

@@ -16,16 +16,8 @@ class DSConvBlock(nn.Module):
             nn.ReLU(inplace=True),
         )
 
-    def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        spec = self.frontend(waveform)
-
-        if self.training:
-            spec = self.spec_aug(spec)
-
-        feat = self.stem(spec)
-        feat = self.blocks(feat)
-
-        return self.classifier(feat)
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.pointwise(self.depthwise(x))
 
 
 class DSCNN(nn.Module):
@@ -40,7 +32,6 @@ class DSCNN(nn.Module):
             nn.ReLU(inplace=True),
         )
 
-        # 4 khối DS-CNN xếp tầng
         self.blocks = nn.Sequential(
             DSConvBlock(channels, stride=1),
             DSConvBlock(channels, stride=2),

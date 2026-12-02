@@ -15,11 +15,11 @@ window.CANTEEN_RUSH_CONFIG = {
   inputType: "raw_audio",
 
   sampleRate: 16000,
-  windowSeconds: 1.2, // PHẢI bằng WINDOW_SEC trong training/config.py
+  windowSeconds: 2.0, // PHẢI bằng WINDOW_SEC trong training/config.py
 
   // Ngưỡng năng lượng để bắt đầu/kết thúc câu nói.
   // Chỉnh theo số hiện ở "rmsValue": cao hơn ồn nền ~3 lần, thấp hơn giọng nhỏ nhất.
-  rmsThreshold: 0.008,
+  rmsThreshold: 0.003,
 
   // Ngưỡng khởi đầu; cần hiệu chỉnh bằng audio thực tế.
   confidenceThreshold: 0.60,
@@ -35,12 +35,12 @@ window.CANTEEN_RUSH_CONFIG = {
     preRollSeconds: 0.2
   },
 
-  // Dữ liệu train là thu thô nên mặc định tắt các bộ xử lý của trình duyệt.
-  // Thử bật từng cái để so độ chính xác.
+  // Giữ như bản gốc: bật cả ba bộ xử lý của trình duyệt (cần thiết cho mic điện thoại).
+  // Muốn thử tắt: mở trang với ?fx=off (không cần sửa file).
   micFx: {
-    echoCancellation: false,
-    noiseSuppression: false,
-    autoGainControl: false
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true
   },
 
   // Người chơi nói "Không có!" khi khách gọi món ngoài menu.

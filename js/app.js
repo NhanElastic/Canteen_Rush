@@ -8,7 +8,10 @@
     throw new Error("CANTEEN_RUSH_CONFIG thiếu vad hoặc micFx. Hãy dùng config.js mới.");
   }
   const VAD = C.vad;
-  const MIC_FX = C.micFx;
+  // Thêm ?fx=off vào địa chỉ trang để thử tắt cả ba bộ xử lý mic mà không cần sửa config.
+  const MIC_FX = new URLSearchParams(location.search).get("fx")==="off"
+    ? {echoCancellation:false,noiseSuppression:false,autoGainControl:false}
+    : C.micFx;
   const WRONG_CONFIDENCE = C.wrongConfidence;
 
   const state = {
@@ -511,7 +514,13 @@
       if(cancelled())return;
 
       const stream=await navigator.mediaDevices.getUserMedia({
-        audio:{channelCount:{ideal:1},...MIC_FX},
+        audio:{
+          channelCount:{ideal:1},
+          sampleRate:{ideal:48000},
+          echoCancellation:{ideal:MIC_FX.echoCancellation},
+          noiseSuppression:{ideal:MIC_FX.noiseSuppression},
+          autoGainControl:{ideal:MIC_FX.autoGainControl}
+        },
         video:false
       });
       if(cancelled()){stream.getTracks().forEach(t=>t.stop());return;}

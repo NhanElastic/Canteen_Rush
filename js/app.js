@@ -266,7 +266,21 @@
     if(!navigator.mediaDevices?.getUserMedia){setText("gameMessage","Trình duyệt không hỗ trợ microphone hoặc trang chưa chạy HTTPS.");return;}
     try{
       if(!state.session) await loadModel();
-      state.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+      state.stream=await navigator.mediaDevices.getUserMedia({
+        audio:{
+          channelCount:{ideal:1},
+          sampleRate:{ideal:48000},
+          echoCancellation:{ideal:true},
+          noiseSuppression:{ideal:true},
+          autoGainControl:{ideal:true}
+        },
+        video:false
+      });
+      const audioTrack=state.stream.getAudioTracks()[0];
+      const audioSettings=audioTrack.getSettings();
+      console.log("Microphone settings:",audioSettings);
+      console.log("AudioContext sample rate:",state.audioContext?.sampleRate);
+
       state.audioContext=new (window.AudioContext||window.webkitAudioContext)();
       await state.audioContext.resume();
       state.source=state.audioContext.createMediaStreamSource(state.stream);
@@ -285,7 +299,7 @@
         state.lastInference=now;
         const windowSamples=getWindow();
         if(!windowSamples)return;
-        if(rms(windowSamples)<C.rmsThreshold)return;
+        if(level<C.rmsThreshold)return;
 
         state.inferenceBusy=true;
         try{

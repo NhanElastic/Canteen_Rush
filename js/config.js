@@ -18,7 +18,7 @@ window.CANTEEN_RUSH_CONFIG = {
   windowSamples: 19200,
 
   inferenceEveryMs: 250,
-  rmsThreshold: 0.012,
+  rmsThreshold: 0.003,
 
   // Ngưỡng khởi đầu để thử nghiệm; cần hiệu chỉnh bằng audio thực tế.
   confidenceThreshold: 0.60,

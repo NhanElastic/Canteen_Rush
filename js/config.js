@@ -15,7 +15,7 @@ window.CANTEEN_RUSH_CONFIG = {
   inputType: "raw_audio",
 
   sampleRate: 16000,
-  windowSeconds: 2.0, // PHẢI bằng WINDOW_SEC trong training/config.py
+  windowSeconds: 1.2, // PHẢI bằng WINDOW_SEC trong training/config.py
 
   // Ngưỡng năng lượng để bắt đầu/kết thúc câu nói.
   // Chỉnh theo số hiện ở "rmsValue": cao hơn ồn nền ~3 lần, thấp hơn giọng nhỏ nhất.

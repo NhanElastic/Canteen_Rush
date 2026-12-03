@@ -13,6 +13,9 @@
     ? {echoCancellation:false,noiseSuppression:false,autoGainControl:false}
     : C.micFx;
   const WRONG_CONFIDENCE = C.wrongConfidence;
+  // Chế độ nhấn để nói là mặc định. Đặt pushToTalk:false trong config, hoặc mở trang
+  // với ?vad=auto để dùng VAD tự động như trước.
+  const PTT = C.pushToTalk !== false && new URLSearchParams(location.search).get("vad")!=="auto";
 
   const state = {
     audioContext: null, stream: null, source: null, processor: null,
@@ -30,6 +33,7 @@
     utteranceOrderVersion: 0,
     microphoneVersion: 0,
     rafId: 0,
+    pttActive: false, pttTail: 0,
     lastWindow: null
   };
 
@@ -61,6 +65,7 @@
     setText("testStatus", on ? "MICROPHONE ACTIVE" : (state.session ? "MODEL READY" : "MODEL NOT LOADED"));
     const button=$("enableMic"); if(button) button.textContent=on?"MICROPHONE ĐANG BẬT":"BẬT MICROPHONE";
     const testButton=$("testMic"); if(testButton) testButton.textContent=on?"MICROPHONE ĐANG BẬT":"🎙 BẬT MICROPHONE";
+    refreshPttLabel();
   }
 
   function readLabels(data) {
@@ -205,7 +210,8 @@
     if(trimSilenceSamples>0){
       state.utterLen=Math.max(0,state.utterLen-trimSilenceSamples);
     }
-    const audio=state.utterBuf.slice(0,state.utterLen);
+    let audio=state.utterBuf.slice(0,state.utterLen);
+    if(PTT)audio=trimToSpeech(audio);
     resetUtterance();
     clearPreRoll();
     enqueueUtterance(audio);
@@ -299,6 +305,7 @@
   }
 
   function processAudioBlock(samples, level) {
+    if(PTT){processPttBlock(samples);return;}
     if(!state.utteranceActive){
       if(level>=C.rmsThreshold){
         state.utteranceActive=true;
@@ -333,6 +340,134 @@
       const trailingSamples=Math.round(C.sampleRate*VAD.trailingSilence);
       finishUtterance(Math.max(0,state.silenceSamples-trailingSamples));
     }
+  }
+
+  // ===== Nhấn để nói (push-to-talk) =====
+  // Người chơi giữ nút (hoặc phím cách) khi nói, thả ra là gửi đi suy luận.
+  // Không cần đoán lúc bắt đầu/kết thúc nên không bị tiếng ồn làm sai.
+  function pttBegin() {
+    if(!PTT||!state.running||state.pttActive)return;
+    // Nếu câu trước vẫn đang chờ phần đuôi thì chốt nó trước khi bắt đầu câu mới.
+    if(state.utteranceActive)finishUtterance(0);
+    state.pttActive=true;
+    state.pttTail=0;
+    state.utteranceActive=true;
+    state.utterLen=0;
+    state.utteranceOrderVersion=state.orderVersion;
+    appendUtterance(getPreRoll());
+    setPttUI();
+  }
+
+  function pttEnd() {
+    if(!state.pttActive)return;
+    state.pttActive=false;
+    // Thu thêm một đoạn đuôi ngắn phòng khi thả nút hơi sớm.
+    state.pttTail=Math.round(C.sampleRate*((C.ptt&&C.ptt.tailSeconds)??0.15));
+    setPttUI();
+  }
+
+  function processPttBlock(samples) {
+    if(!state.utteranceActive){appendPreRoll(samples);return;}
+    appendUtterance(samples);
+
+    if(state.pttActive){
+      const maxSamples=Math.round(C.sampleRate*VAD.maxUtteranceDuration);
+      if(state.utterLen>=maxSamples){
+        state.pttActive=false; // giữ quá lâu thì tự chốt
+        setPttUI();
+        finishUtterance(0);
+      }
+      return;
+    }
+
+    state.pttTail-=samples.length;
+    if(state.pttTail<=0)finishUtterance(0);
+  }
+
+  // Cắt khoảng lặng/ồn ở hai đầu theo năng lượng tương đối so với đỉnh,
+  // để cụm nói nằm giữa cửa sổ đưa vào model.
+  function trimToSpeech(audio) {
+    const frame=Math.round(C.sampleRate*0.01);
+    const n=Math.floor(audio.length/frame);
+    if(n<3)return audio;
+    const e=new Float32Array(n);
+    let peak=0;
+    for(let f=0;f<n;f++){
+      let s=0;
+      for(let i=f*frame;i<(f+1)*frame;i++)s+=audio[i]*audio[i];
+      e[f]=Math.sqrt(s/frame);
+      if(e[f]>peak)peak=e[f];
+    }
+    const thr=peak*((C.ptt&&C.ptt.trimRatio)??0.1);
+    let a=0,b=n-1;
+    while(a<n&&e[a]<thr)a++;
+    while(b>a&&e[b]<thr)b--;
+    const pad=Math.round(C.sampleRate*0.1);
+    const start=Math.max(0,a*frame-pad);
+    const end=Math.min(audio.length,(b+1)*frame+pad);
+    return audio.slice(start,end);
+  }
+
+  function refreshPttLabel() {
+    const btn=$("pttButton"); if(!btn)return;
+    if(!state.running){
+      btn.textContent="BẬT MICROPHONE TRƯỚC";
+      btn.style.opacity="0.5";btn.style.background="#111";btn.style.color="#a3e635";
+      return;
+    }
+    btn.style.opacity="1";
+    if(state.pttActive){
+      btn.textContent="🎙 ĐANG NGHE... THẢ ĐỂ GỬI";
+      btn.style.background="#a3e635";btn.style.color="#111";
+    }else{
+      btn.textContent="GIỮ ĐỂ NÓI (phím cách)";
+      btn.style.background="#111";btn.style.color="#a3e635";
+    }
+  }
+
+  function setPttUI() {
+    refreshPttLabel();
+    const orb=$("micOrb"); if(orb)orb.classList.toggle("listening",state.pttActive);
+  }
+
+  function setupPtt() {
+    if(!PTT)return;
+    let btn=$("pttButton");
+    if(!btn){
+      btn=document.createElement("button");
+      btn.id="pttButton";
+      btn.type="button";
+      Object.assign(btn.style,{
+        position:"fixed",left:"50%",bottom:"calc(24px + env(safe-area-inset-bottom))",transform:"translateX(-50%)",webkitTouchCallout:"none",
+        zIndex:"9999",padding:"18px 36px",fontSize:"18px",fontWeight:"700",
+        borderRadius:"999px",border:"2px solid #a3e635",cursor:"pointer",
+        touchAction:"none",userSelect:"none",webkitUserSelect:"none"
+      });
+      document.body.appendChild(btn);
+    }
+    btn.addEventListener("pointerdown",e=>{
+      e.preventDefault();
+      if(btn.setPointerCapture)btn.setPointerCapture(e.pointerId);
+      pttBegin();
+    });
+    ["pointerup","pointercancel"].forEach(t=>btn.addEventListener(t,e=>{e.preventDefault();pttEnd();}));
+    btn.addEventListener("contextmenu",e=>e.preventDefault());
+
+    window.addEventListener("keydown",e=>{
+      if(e.code!=="Space"||e.repeat)return;
+      const tag=((e.target&&e.target.tagName)||"").toLowerCase();
+      if(tag==="input"||tag==="textarea"||tag==="select")return;
+      e.preventDefault();
+      pttBegin();
+    });
+    window.addEventListener("keyup",e=>{
+      if(e.code!=="Space")return;
+      e.preventDefault();
+      pttEnd();
+    });
+    window.addEventListener("blur",pttEnd);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)pttEnd();});
+    refreshPttLabel();
   }
 
   function rms(samples) {
@@ -594,7 +729,7 @@
 
         setText("rmsValue",level.toFixed(3));
         const bar=$("rmsBar"); if(bar)bar.style.width=Math.min(100,level*2500)+"%";
-        const orb=$("micOrb"); if(orb)orb.classList.toggle("listening",level>C.rmsThreshold);
+        const orb=$("micOrb"); if(orb&&!PTT)orb.classList.toggle("listening",level>C.rmsThreshold);
 
         processAudioBlock(samples,level);
       };
@@ -603,7 +738,7 @@
       state.processor.connect(ctx.destination);
 
       updateMicUI(true);
-      setText("gameMessage","Microphone đã bật. Hãy nói sau khi khách gọi món.");
+      setText("gameMessage",PTT?"Microphone đã bật. Giữ nút (hoặc phím cách) để nói, thả ra để gửi.":"Microphone đã bật. Hãy nói sau khi khách gọi món.");
       setModelMessage("Model đang chạy trên thiết bị bằng ONNX Runtime Web / WASM.");
     }catch(err){
       state.running=false;
@@ -620,6 +755,8 @@
     state.microphoneVersion++;
     state.inferenceBusy=false;
     state.pendingUtterances=[];
+    state.pttActive=false;
+    state.pttTail=0;
     resetUtterance();
     releaseAudio();
     updateMicUI(false);
@@ -646,7 +783,7 @@
   $("endGame").addEventListener("click",()=>endGame(false));
   // Tùy chọn: thêm <button id="saveClip"> vào HTML để tải đoạn audio đã đưa vào model.
   const saveClip=$("saveClip"); if(saveClip)saveClip.addEventListener("click",downloadLastWindow);
-  setupTabs();setupNav();
+  setupTabs();setupNav();setupPtt();
   window.addEventListener("beforeunload",stopMicrophone);
   // Tải model sớm để panel test hiện trạng thái sẵn sàng.
   loadModel().catch(err=>console.warn("Model not ready yet:",err.message));

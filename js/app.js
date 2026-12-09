@@ -42,11 +42,8 @@
     { label:"bun_cha", spoken:"Bún chả", emoji:"🍜", inMenu:true },
     { label:"coca", spoken:"Coca", emoji:"🥤", inMenu:true },
     { label:"com_tam", spoken:"Cơm tấm", emoji:"🍱", inMenu:true },
-    { label:"ga_ran", spoken:"Gà rán", emoji:"🍗", inMenu:true },
     { label:"goi_cuon", spoken:"Gỏi cuốn", emoji:"🥬", inMenu:true },
     { label:"mien_ga", spoken:"Miến gà", emoji:"🍜", inMenu:true },
-    { label:"nem_ran", spoken:"Nem rán", emoji:"🥟", inMenu:true },
-    { label:"pepsi", spoken:"Pepsi", emoji:"🥤", inMenu:true },
     { label:"tra_da", spoken:"Trà đá", emoji:"🧋", inMenu:true }
   ];
   const OUTSIDE_MENU = [
@@ -54,7 +51,10 @@
     { label:"ca_phe", spoken:"Cà phê sữa", emoji:"☕", inMenu:false },
     { label:"bun_rieu", spoken:"Bún riêu", emoji:"🍲", inMenu:false },
     { label:"hu_tieu", spoken:"Hủ tiếu", emoji:"🍜", inMenu:false },
-    { label:"banh_xeo", spoken:"Bánh xèo", emoji:"🥞", inMenu:false }
+    { label:"banh_xeo", spoken:"Bánh xèo", emoji:"🥞", inMenu:false },
+    { label:"pepsi", spoken:"Pepsi", emoji:"🥤", inMenu:true },
+    { label:"ga_ran", spoken:"Gà rán", emoji:"🍗", inMenu:true },
+    { label:"nem_ran", spoken:"Nem rán", emoji:"🥟", inMenu:true },
   ];
 
   function setText(id, value) { const el=$(id); if(el) el.textContent=value; }

@@ -56,6 +56,7 @@
     { label: "hu_tieu", spoken: "Hủ tiếu", img: "images/hu_tieu.jpg", inMenu: false },
     { label: "banh_xeo", spoken: "Bánh xèo", img: "images/banh_xeo.jpg", inMenu: false }
   ];
+  let isDoubleOrderMode = true;
 
   const FOOD_MAP = Object.fromEntries(
     [...GAME_MENU, ...OUTSIDE_MENU].map(item => [item.label, item])
@@ -590,6 +591,13 @@
     const pool = outside ? OUTSIDE_MENU : GAME_MENU;
     return pool[Math.floor(Math.random() * pool.length)];
   }
+  function chooseDoubleOrder() {
+    const pair = [
+      { ...GAME_MENU[Math.floor(Math.random() * GAME_MENU.length)], done: false },
+      { ...OUTSIDE_MENU[Math.floor(Math.random() * OUTSIDE_MENU.length)], done: false }
+    ];
+    return Math.random() < 0.5 ? pair : pair.reverse();
+  }
   function startGame() {
     if (!state.running) { setText("gameMessage", "Hãy bật microphone trước khi bắt đầu."); return; }
     const g = state.game;
@@ -597,25 +605,46 @@
     Object.assign(g, { active: true, score: 0, combo: 0, mistakes: 0, level: 0 });
     state.lastGameAction = 0;
     setText("score", "000"); setText("combo", "x0"); setText("mistakes", "0 / 3");
-    setText("gameState", "SHIFT IN PROGRESS"); setText("gameMessage", "Ca làm bắt đầu! Hãy hô đúng món khách yêu cầu.");
+    setText("gameState", "SHIFT IN PROGRESS");
+    setText("gameMessage", isDoubleOrderMode
+      ? "Ca làm bắt đầu! Hãy chọn món có trong thực đơn."
+      : "Ca làm bắt đầu! Hãy hô đúng món khách yêu cầu.");
     $("startGame").disabled = true; $("endGame").disabled = false;
     nextOrder();
     state.rafId = requestAnimationFrame(gameTick);
   }
   function nextOrder() {
     const g = state.game; if (!g.active) return;
-    g.order = chooseOrder();
+    g.order = isDoubleOrderMode ? chooseDoubleOrder() : chooseOrder();
     state.orderVersion++;
-    // Câu nói dài 1-2 s cộng độ trễ VAD, nên thời gian chờ cần rộng hơn.
-    g.patienceMax = Math.max(2.5, 4 - Math.floor(g.score / 40) * 0.2);
+    state.lastGameAction = 0;
+    g.patienceMax = isDoubleOrderMode
+      ? Math.max(4, 5.5 - Math.floor(g.score / 50) * 0.25)
+      : Math.max(2.5, 4 - Math.floor(g.score / 40) * 0.2);
     g.patience = g.patienceMax; g.lastTick = performance.now();
     setText("customerAvatar", ["🧑🏻", "👩🏻", "🧔🏻", "👩🏽"][Math.floor(Math.random() * 4)]);
-    const orderEl = $("orderText");
-    if (orderEl) {
-      orderEl.innerHTML = `<img src="${g.order.img}" alt="${g.order.spoken}" class="food-thumb"> <span>${g.order.spoken}!</span>`;
-    }
-    setText("orderHint", g.order.inMenu ? "MÓN CÓ TRONG THỰC ĐƠN" : "MÓN NGOÀI THỰC ĐƠN · HÃY NÓI KHÔNG CÓ");
+    renderOrder();
     updatePatience();
+  }
+  function renderOrder() {
+    const g = state.game, orderEl = $("orderText");
+    if (!g.order || !orderEl) return;
+
+    if (Array.isArray(g.order)) {
+      orderEl.classList.add("order-list");
+      orderEl.innerHTML = g.order.map(item => `
+        <span class="order-choice${item.done ? " is-done" : ""}">
+          <img src="${item.img}" alt="" class="food-thumb">
+          <span>${item.done ? "✓ " : ""}${item.spoken}</span>
+        </span>
+      `).join("");
+      setText("orderHint", "CHỌN MÓN CÓ TRONG THỰC ĐƠN");
+      return;
+    }
+
+    orderEl.classList.remove("order-list");
+    orderEl.innerHTML = `<img src="${g.order.img}" alt="${g.order.spoken}" class="food-thumb"> <span>${g.order.spoken}!</span>`;
+    setText("orderHint", g.order.inMenu ? "MÓN CÓ TRONG THỰC ĐƠN" : "MÓN NGOÀI THỰC ĐƠN · HÃY NÓI KHÔNG CÓ");
   }
   function updatePatience() {
     const g = state.game;
@@ -645,6 +674,24 @@
 
     // Tránh đếm một lần nói nhiều lần.
     if (performance.now() - state.lastGameAction < 900) return;
+
+    if (Array.isArray(g.order)) {
+      const menuItem = g.order.find(item => item.inMenu);
+      if (!menuItem) return;
+
+      if (label === menuItem.label) {
+        state.lastGameAction = performance.now();
+        menuItem.done = true;
+        renderOrder();
+        g.combo++; g.score += 12 + g.combo * 2;
+        setText("score", String(g.score).padStart(3, "0")); setText("combo", "x" + g.combo);
+        setText("gameMessage", `Chính xác! Đã chọn "${menuItem.spoken}" · ${(confidence * 100).toFixed(1)}%`);
+        g.order = null; setTimeout(() => { if (g.active) nextOrder(); }, 500);
+      } else if (label === C.rejectLabel || GAME_MENU.some(item => item.label === label)) {
+        failOrder("Chưa đúng món có trong thực đơn. Mất combo!");
+      }
+      return;
+    }
 
     if (label === g.order.label || (!g.order.inMenu && label === C.rejectLabel)) {
       state.lastGameAction = performance.now();
@@ -801,6 +848,23 @@
       $("testMode").hidden = mode !== "test"; $("testMode").classList.toggle("active", mode === "test");
     }));
   }
+  function setupOrderModeToggle() {
+    const button = $("toggleOrderMode");
+    button.addEventListener("click", () => {
+      isDoubleOrderMode = !isDoubleOrderMode;
+      button.textContent = isDoubleOrderMode ? "🍽️ CHẾ ĐỘ 2 MÓN: BẬT" : "🍽️ CHẾ ĐỘ 1 MÓN: BẬT";
+      button.setAttribute("aria-pressed", String(isDoubleOrderMode));
+      setText("orderModeHint", isDoubleOrderMode
+        ? "Trong 2 món, hãy nói món có trong thực đơn."
+        : "Nói đúng món khách yêu cầu; với món ngoài thực đơn, nói “Không có”.");
+      if (state.game.active) {
+        nextOrder();
+        setText("gameMessage", isDoubleOrderMode
+          ? "Đã chuyển sang chế độ 2 món."
+          : "Đã chuyển sang chế độ 1 món.");
+      }
+    });
+  }
   function setupNav() {
     const toggle = $("menuToggle"), nav = $("nav");
     toggle.addEventListener("click", () => nav.classList.toggle("open"));
@@ -813,7 +877,7 @@
   $("endGame").addEventListener("click", () => endGame(false));
   // Tùy chọn: thêm <button id="saveClip"> vào HTML để tải đoạn audio đã đưa vào model.
   const saveClip = $("saveClip"); if (saveClip) saveClip.addEventListener("click", downloadLastWindow);
-  setupTabs(); setupNav(); setupPtt();
+  setupTabs(); setupNav(); setupPtt(); setupOrderModeToggle();
   window.addEventListener("beforeunload", stopMicrophone);
   // Tải model sớm để panel test hiện trạng thái sẵn sàng.
   loadModel().catch(err => console.warn("Model not ready yet:", err.message));

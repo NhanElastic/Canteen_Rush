@@ -61,7 +61,8 @@ body {
 .glow-b {
   background: #7045d5;
   top: 1100px;
-  right: -260px
+  right: 0;
+  width: 140px
 }
 
 .wrap {
@@ -923,6 +924,27 @@ button {
   margin-top: 14px
 }
 
+.game-mode-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px
+}
+
+.game-mode-control .btn {
+  min-height: 38px;
+  padding-inline: 12px;
+  font-size: 11px;
+  flex-shrink: 0
+}
+
+.game-mode-control p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5
+}
+
 .game-actions .btn {
   min-height: 39px;
   font-size: 8px
@@ -1488,7 +1510,8 @@ footer>a:last-child {
   }
 
   .hero-visual {
-    transform: scale(.88)
+    transform: scale(.88);
+    overflow: clip
   }
 
   .about-layout {
@@ -2004,6 +2027,44 @@ footer>a:last-child {
   box-shadow: 0 4px 10px #00000033;
 }
 
+#orderText.order-list {
+  width: 100%;
+  align-items: stretch;
+  gap: 5px
+}
+
+#orderText .order-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: #fff
+}
+
+#orderText.order-list .order-choice .food-thumb {
+  width: 38px;
+  height: 38px;
+  max-width: 38px;
+  padding: 2px;
+  flex: 0 0 38px
+}
+
+#orderText .order-choice>span {
+  color: #211b19;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3
+}
+
+#orderText .order-choice.is-done {
+  opacity: .55
+}
+
+#orderText .order-choice.is-done>span {
+  text-decoration: line-through
+}
+
 #lastLabel .food-thumb {
   width: auto;
   max-width: 130px;
@@ -2018,4 +2079,183 @@ footer>a:last-child {
 .customer-avatar {
   font-size: 46px;
   margin-top: 26px;
+}
+
+.brand {
+  font-size: 15px
+}
+
+.brand small {
+  font-size: 9px
+}
+
+.topbar nav a {
+  font-size: 13px
+}
+
+.header-cta {
+  font-size: 11px
+}
+
+.eyebrow,
+.scroll,
+.experience-foot,
+.audience span,
+.audience b {
+  font-size: 11px
+}
+
+.kicker,
+.counter-head,
+.patience-label,
+.patience-row,
+.ai-chip,
+.float-tag,
+.game-topline,
+.console-head,
+.game-hud small,
+.scene-sign small,
+.order-bubble small,
+.steps article>b,
+.steps small,
+.failure-grid article>span,
+.failure-grid small,
+.team-grid article small,
+.credit-card small {
+  font-size: 11px
+}
+
+.hero-lead {
+  font-size: 16px
+}
+
+.hero-buttons .btn,
+.btn {
+  font-size: 12px
+}
+
+.mode-tab {
+  font-size: 12px
+}
+
+.hero-metrics span {
+  font-size: 11px
+}
+
+.speech,
+.order-bubble span {
+  font-size: 13px
+}
+
+.section-title>p,
+.about-feature p,
+.steps p,
+.tip-box p,
+.credits-note span {
+  font-size: 15px
+}
+
+.about-feature>a,
+.value-cards h3,
+.side-card>strong,
+.steps h3,
+.failure-grid h3,
+.team-grid h3 {
+  font-size: 15px
+}
+
+.value-cards p,
+.test-intro p,
+.side-card p,
+.side-card li,
+.console-note,
+.game-message,
+.last-detection span,
+.failure-grid p,
+.results-note span,
+.credit-card p {
+  font-size: 14px
+}
+
+.game-actions .btn,
+.test-controls .btn {
+  font-size: 11px
+}
+
+.game-hud small,
+.last-detection small,
+.side-card small,
+.test-controls span,
+.probability-title {
+  font-size: 11px
+}
+
+.prob-row,
+.prob-row>b {
+  font-size: 11px
+}
+
+.team-grid p,
+.team-note {
+  font-size: 13px
+}
+
+footer p,
+footer>a:last-child {
+  font-size: 12px
+}
+
+.credit-card h3 {
+  font-size: 16px
+}
+
+.credits-note>b {
+  font-size: 13px
+}
+
+@media(max-width:900px) {
+  .topbar nav a {
+    font-size: 11px
+  }
+}
+
+@media(max-width:680px) {
+  .topbar nav a {
+    font-size: 13px
+  }
+
+  .hero-lead {
+    font-size: 15px
+  }
+
+  .hero-buttons .btn {
+    font-size: 11px
+  }
+
+  .hero-metrics span {
+    font-size: 9px
+  }
+
+  .mode-tab {
+    font-size: 11px
+  }
+
+  .game-actions .btn,
+  .test-controls .btn {
+    font-size: 11px
+  }
+
+  .game-mode-control {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px
+  }
+
+  .game-mode-control .btn {
+    min-height: 44px
+  }
+
+  .game-mode-control p {
+    text-align: center
+  }
 }

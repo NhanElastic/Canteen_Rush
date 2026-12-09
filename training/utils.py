@@ -131,23 +131,41 @@ def load_and_trim_audio(file_path, is_unknown=False):
         print(f"[WARNING] Cannot load {file_path}: {e}")
         return None
 
-def fit_to_window(wav: np.ndarray, is_unknown: bool = False, is_train: bool = False) -> np.ndarray:
-    if is_unknown:
-        if len(wav) >= NUM_SAMPLES:
-            start = random.randint(0, len(wav) - NUM_SAMPLES) if is_train else 0
-            return wav[start : start + NUM_SAMPLES].copy()
-        tiled = np.tile(wav, math.ceil(NUM_SAMPLES / len(wav)))
-        return tiled[:NUM_SAMPLES].copy()
+
+def fit_to_window(
+    wav: np.ndarray,
+    is_unknown: bool = False,
+    is_train: bool = False
+) -> np.ndarray:
+
+    wav = np.asarray(wav, dtype=np.float32)
+
+    if len(wav) == 0:
+        return np.zeros(NUM_SAMPLES, dtype=np.float32)
 
     if len(wav) >= NUM_SAMPLES:
-        start = random.randint(0, len(wav) - NUM_SAMPLES) if is_train else (len(wav) - NUM_SAMPLES) // 2
-        return wav[start : start + NUM_SAMPLES].copy()
+        slack = len(wav) - NUM_SAMPLES
+
+        if is_train:
+            start = random.randint(0, slack)
+        else:
+            start = slack // 2
+
+        return wav[start:start + NUM_SAMPLES].copy()
 
     out = np.zeros(NUM_SAMPLES, dtype=np.float32)
+
     max_offset = NUM_SAMPLES - len(wav)
-    offset = random.randint(0, max_offset) if is_train else (max_offset // 2)
-    out[offset : offset + len(wav)] = wav
+
+    if is_train:
+        offset = random.randint(0, max_offset)
+    else:
+        offset = max_offset // 2
+
+    out[offset:offset + len(wav)] = wav
+
     return out
+
 
 def set_seed(seed: int):
     random.seed(seed)

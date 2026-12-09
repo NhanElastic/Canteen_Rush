@@ -37,17 +37,18 @@ class CanteenAudioDataset(Dataset):
         return len(self.samples)
 
     def _augment(self, chunk: np.ndarray, is_unknown: bool) -> np.ndarray:
-        if not is_unknown and self.noise_pool and random.random() < 0.5:
+        # Dữ liệu đã thu có tiếng ồn nên chỉ trộn thêm nhiễu nhẹ 25% để tránh chồng ồn
+        if not is_unknown and self.noise_pool and random.random() < 0.25:
             noise = fit_to_window(random.choice(self.noise_pool), is_unknown=True, is_train=True)
-            snr_db = random.uniform(5, 25)
+            snr_db = random.uniform(12, 25)
             sig_p = float(np.mean(chunk ** 2)) + 1e-10
             noi_p = float(np.mean(noise ** 2)) + 1e-10
             scale = np.sqrt(sig_p / (noi_p * 10 ** (snr_db / 10)))
             chunk = chunk + noise * scale
 
-        if random.random() < 0.6:
+        if random.random() < 0.5:
             peak = float(np.abs(chunk).max()) + 1e-6
-            chunk = chunk + np.random.normal(0.0, peak * random.uniform(0.002, 0.02), size=NUM_SAMPLES).astype(np.float32)
+            chunk = chunk + np.random.normal(0.0, peak * random.uniform(0.002, 0.015), size=NUM_SAMPLES).astype(np.float32)
 
         peak = float(np.abs(chunk).max())
         if peak > 1.0:

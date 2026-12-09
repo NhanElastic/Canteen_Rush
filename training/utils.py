@@ -2,13 +2,14 @@ import json
 import math
 import random
 import shutil
+import subprocess
 from pathlib import Path
 
 import librosa
 import numpy as np
 import torch
 import torch.nn as nn
-import subprocess
+from scipy import signal
 
 from training.config import (
     DATA_ROOT,
@@ -19,6 +20,11 @@ from training.config import (
     SEED,
     VALID_EXTS,
 )
+
+def apply_highpass_filter(wav: np.ndarray, cutoff_hz: float = 120.0, sr: int = SAMPLE_RATE) -> np.ndarray:
+    """Lọc bỏ tiếng ù trầm (< 120 Hz) đồng bộ với BiquadFilterNode trên Web."""
+    sos = signal.butter(2, cutoff_hz, btype="highpass", fs=sr, output="sos")
+    return signal.sosfilt(sos, wav).astype(np.float32)
 
 def convert_to_wav_16k(src: Path, dst: Path):
     """Chuyển mọi định dạng (wav, m4a, mp3, ogg, flac, aac) về WAV 16 kHz mono."""
@@ -105,8 +111,12 @@ def load_and_trim_audio(file_path: Path, is_unknown: bool = False) -> np.ndarray
     if len(wav) < 1600:
         return None
 
+# Lọc thông cao 120 Hz trước khi trim để tiếng quạt trầm không làm sai biên cắt
+    wav = apply_highpass_filter(wav, cutoff_hz=120.0, sr=SAMPLE_RATE)
+
     if not is_unknown:
-        _, (start, end) = librosa.effects.trim(wav, top_db=35)
+        # Hạ top_db từ 35 xuống 24 để cắt chuẩn giọng nói giữa nền căn tin ồn
+        _, (start, end) = librosa.effects.trim(wav, top_db=24)
         pad = int(0.1 * SAMPLE_RATE)
         start = max(0, start - pad)
         end = min(len(wav), end + pad)

@@ -579,7 +579,8 @@
     setText("lastConfidence", `${(confidence * 100).toFixed(1)}% confidence`);
     renderProbabilities(probs);
 
-    if (confidence >= C.confidenceThreshold && label !== C.unknownLabel) {
+    const isSingleOrderGame = state.game.active && state.game.order && !Array.isArray(state.game.order);
+    if ((confidence >= C.confidenceThreshold || isSingleOrderGame) && label !== C.unknownLabel) {
       handleGameDetection(label, confidence);
     }
   }

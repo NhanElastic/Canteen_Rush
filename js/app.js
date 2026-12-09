@@ -71,6 +71,13 @@
 
   function setText(id, value) { const el = $(id); if (el) el.textContent = value; }
   function setModelMessage(message) { setText("modelMessage", message); }
+  function setGameFeedback(message, status = "info") {
+    const element = $("gameMessage");
+    if (!element) return;
+    element.textContent = message;
+    element.classList.remove("is-correct", "is-wrong", "is-info");
+    element.classList.add(`is-${status}`);
+  }
   function updateMicUI(on) {
     setText("micState", on ? "MIC LIVE" : "MIC OFF");
     const orb = $("micOrb"); if (orb) orb.classList.toggle("listening", on);
@@ -306,7 +313,7 @@
       }
     } catch (err) {
       console.error("Inference error:", err);
-      setText("gameMessage", "Lỗi inference: " + err.message);
+      setGameFeedback("Lỗi inference: " + err.message, "wrong");
     } finally {
       state.inferenceBusy = false;
 
@@ -579,8 +586,12 @@
     setText("lastConfidence", `${(confidence * 100).toFixed(1)}% confidence`);
     renderProbabilities(probs);
 
-    if (state.game.active && label !== C.unknownLabel) {
-      handleGameDetection(label, confidence);
+    if (state.game.active && state.game.order) {
+      if (label === C.unknownLabel) {
+        setGameFeedback("🔎 Chưa nhận ra món bạn vừa nói. Hãy thử lại nhé.");
+      } else {
+        handleGameDetection(label, confidence);
+      }
     }
   }
 
@@ -599,14 +610,14 @@
     return Math.random() < 0.5 ? pair : pair.reverse();
   }
   function startGame() {
-    if (!state.running) { setText("gameMessage", "Hãy bật microphone trước khi bắt đầu."); return; }
+    if (!state.running) { setGameFeedback("Hãy bật microphone trước khi bắt đầu."); return; }
     const g = state.game;
     cancelAnimationFrame(state.rafId);
     Object.assign(g, { active: true, score: 0, combo: 0, mistakes: 0, level: 0 });
     state.lastGameAction = 0;
     setText("score", "000"); setText("combo", "x0"); setText("mistakes", "0 / 3");
     setText("gameState", "SHIFT IN PROGRESS");
-    setText("gameMessage", isDoubleOrderMode
+    setGameFeedback(isDoubleOrderMode
       ? "Ca làm bắt đầu! Hãy chọn món có trong thực đơn."
       : "Ca làm bắt đầu! Hãy hô đúng món khách yêu cầu.");
     $("startGame").disabled = true; $("endGame").disabled = false;
@@ -625,16 +636,23 @@
     setText("customerAvatar", ["🧑🏻", "👩🏻", "🧔🏻", "👩🏽"][Math.floor(Math.random() * 4)]);
     renderOrder();
     updatePatience();
+    setGameFeedback(isDoubleOrderMode
+      ? "Khách mới gọi 2 món. Hãy chọn món có trong thực đơn."
+      : "Khách mới gọi món. Hãy nghe và trả lời.");
   }
   function renderOrder() {
     const g = state.game, orderEl = $("orderText");
     if (!g.order || !orderEl) return;
+    orderEl.classList.remove("is-correct", "is-wrong");
 
     if (Array.isArray(g.order)) {
       orderEl.classList.add("order-list");
       orderEl.innerHTML = g.order.map(item => `
-        <span class="order-choice${item.done ? " is-done" : ""}">
-          <img src="${item.img}" alt="" class="food-thumb">
+        <span class="order-choice${item.done ? " is-done is-correct" : ""}">
+          <span class="order-photo">
+            <img src="${item.img}" alt="" class="food-thumb">
+            <span class="order-verdict" aria-hidden="true"></span>
+          </span>
           <span>${item.done ? "✓ " : ""}${item.spoken}</span>
         </span>
       `).join("");
@@ -643,8 +661,20 @@
     }
 
     orderEl.classList.remove("order-list");
-    orderEl.innerHTML = `<img src="${g.order.img}" alt="${g.order.spoken}" class="food-thumb"> <span>${g.order.spoken}!</span>`;
+    orderEl.innerHTML = `
+      <span class="order-photo">
+        <img src="${g.order.img}" alt="${g.order.spoken}" class="food-thumb">
+        <span class="order-verdict" aria-hidden="true"></span>
+      </span>
+      <span>${g.order.spoken}!</span>
+    `;
     setText("orderHint", g.order.inMenu ? "MÓN CÓ TRONG THỰC ĐƠN" : "MÓN NGOÀI THỰC ĐƠN · HÃY NÓI KHÔNG CÓ");
+  }
+  function showOrderImageResult(result) {
+    const orderEl = $("orderText");
+    if (!orderEl) return;
+    orderEl.classList.remove("is-correct", "is-wrong");
+    orderEl.classList.add(`is-${result}`);
   }
   function updatePatience() {
     const g = state.game;
@@ -662,10 +692,12 @@
     if (g.active) state.rafId = requestAnimationFrame(gameTick);
   }
   function failOrder(message) {
-    const g = state.game; g.order = null; g.combo = 0; g.mistakes++;
+    const g = state.game;
+    if (g.order) showOrderImageResult("wrong");
+    g.order = null; g.combo = 0; g.mistakes++;
     state.orderVersion++;
     state.lastGameAction = performance.now();
-    setText("combo", "x0"); setText("mistakes", `${g.mistakes} / 3`); setText("gameMessage", message);
+    setText("combo", "x0"); setText("mistakes", `${g.mistakes} / 3`); setGameFeedback(message, "wrong");
     if (g.mistakes >= 3) { endGame(true); return; }
     setTimeout(() => { if (g.active) nextOrder(); }, 650);
   }
@@ -685,22 +717,27 @@
         renderOrder();
         g.combo++; g.score += 12 + g.combo * 2;
         setText("score", String(g.score).padStart(3, "0")); setText("combo", "x" + g.combo);
-        setText("gameMessage", `Chính xác! Đã chọn "${menuItem.spoken}" · ${(confidence * 100).toFixed(1)}%`);
+        setGameFeedback(`✅ Chính xác! Đã chọn "${menuItem.spoken}" · ${(confidence * 100).toFixed(1)}%`, "correct");
         g.order = null; setTimeout(() => { if (g.active) nextOrder(); }, 500);
       } else if (label === C.rejectLabel || GAME_MENU.some(item => item.label === label)) {
-        failOrder("Chưa đúng món có trong thực đơn. Mất combo!");
+        failOrder(`❌ Sai rồi! Hãy chọn đúng món có trong thực đơn. Mất combo!`);
       }
       return;
     }
 
     if (label === g.order.label || (!g.order.inMenu && label === C.rejectLabel)) {
       state.lastGameAction = performance.now();
+      showOrderImageResult("correct");
       g.combo++; g.score += 10 + g.combo * 2;
       setText("score", String(g.score).padStart(3, "0")); setText("combo", "x" + g.combo);
-      setText("gameMessage", `Chính xác! ${g.order.inMenu ? "Đã nhận đơn" : "Đã từ chối món ngoài menu"} · ${(confidence * 100).toFixed(1)}%`);
+      setGameFeedback(
+        `✅ Chính xác! ${g.order.inMenu ? `Đã nhận món "${g.order.spoken}"` : "Đã từ chối món ngoài thực đơn"} · ${(confidence * 100).toFixed(1)}%`,
+        "correct"
+      );
       g.order = null; setTimeout(() => { if (g.active) nextOrder(); }, 500);
     } else if (label === C.rejectLabel || GAME_MENU.some(x => x.label === label)) {
-      failOrder("Chưa đúng yêu cầu của khách. Mất combo!");
+      const heard = getFoodDisplay(label).name;
+      failOrder(`❌ Sai rồi! Khách gọi "${g.order.spoken}", nhưng bạn nói "${heard}". Mất combo!`);
     }
   }
   function endGame(gameOver = false) {
@@ -708,7 +745,10 @@
     cancelAnimationFrame(state.rafId);
     state.orderVersion++;
     setText("gameState", gameOver ? "GAME OVER" : "SHIFT FINISHED");
-    setText("gameMessage", `${gameOver ? "Hết 3 lượt vi phạm" : "Bạn đã kết thúc ca làm"} · Tổng điểm: ${g.score}`);
+    setGameFeedback(
+      `${gameOver ? "❌ Hết 3 lượt vi phạm" : "Ca làm đã kết thúc"} · Tổng điểm: ${g.score}`,
+      gameOver ? "wrong" : "info"
+    );
     $("startGame").disabled = false; $("endGame").disabled = true;
   }
 
@@ -749,7 +789,7 @@
 
     if (!navigator.mediaDevices?.getUserMedia) {
       state.starting = false;
-      setText("gameMessage", "Trình duyệt không hỗ trợ microphone hoặc trang chưa chạy HTTPS.");
+      setGameFeedback("Trình duyệt không hỗ trợ microphone hoặc trang chưa chạy HTTPS.", "wrong");
       return;
     }
     try {
@@ -815,13 +855,13 @@
       state.processor.connect(ctx.destination);
 
       updateMicUI(true);
-      setText("gameMessage", PTT ? "Microphone đã bật. Giữ nút (hoặc phím cách) để nói, thả ra để gửi." : "Microphone đã bật. Hãy nói sau khi khách gọi món.");
+      setGameFeedback(PTT ? "Microphone đã bật. Giữ nút (hoặc phím cách) để nói, thả ra để gửi." : "Microphone đã bật. Hãy nói sau khi khách gọi món.");
       setModelMessage("Model đang chạy trên thiết bị bằng ONNX Runtime Web / WASM.");
     } catch (err) {
       state.running = false;
       releaseAudio();
       const msg = err.name === "NotAllowedError" ? "Bạn chưa cấp quyền microphone. Hãy cho phép trong trình duyệt." : err.message;
-      setText("gameMessage", "Không thể bật microphone: " + msg);
+      setGameFeedback("Không thể bật microphone: " + msg, "wrong");
       setModelMessage(msg);
     } finally {
       state.starting = false;
@@ -859,7 +899,7 @@
         : "Nói đúng món khách yêu cầu; với món ngoài thực đơn, nói “Không có”.");
       if (state.game.active) {
         nextOrder();
-        setText("gameMessage", isDoubleOrderMode
+        setGameFeedback(isDoubleOrderMode
           ? "Đã chuyển sang chế độ 2 món."
           : "Đã chuyển sang chế độ 1 món.");
       }

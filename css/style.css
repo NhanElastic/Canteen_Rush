@@ -951,10 +951,33 @@ button {
 }
 
 .game-message {
-  font-size: 9px;
-  color: #aaa;
-  min-height: 15px;
-  margin: 11px 0 0
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  min-height: 42px;
+  margin: 11px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff08
+}
+
+.game-message.is-correct {
+  color: var(--green);
+  border-color: #a3e63555;
+  background: #a3e63512
+}
+
+.game-message.is-wrong {
+  color: #ff9a82;
+  border-color: #ff713855;
+  background: #ff713812
+}
+
+.game-message.is-info {
+  color: var(--yellow);
+  border-color: #ffd16644;
+  background: #ffd1660d
 }
 
 .voice-console {
@@ -2027,6 +2050,68 @@ footer>a:last-child {
   box-shadow: 0 4px 10px #00000033;
 }
 
+#orderText .order-photo {
+  position: relative;
+  display: inline-grid;
+  place-items: center
+}
+
+#orderText.order-list .order-photo {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px
+}
+
+.order-verdict {
+  display: none;
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #0006;
+  color: #171717;
+  font: 900 17px/1 var(--display);
+  z-index: 1
+}
+
+#orderText.is-correct .order-verdict,
+#orderText.is-wrong .order-verdict,
+#orderText .order-choice.is-correct .order-verdict {
+  display: grid
+}
+
+#orderText.is-correct .order-verdict,
+#orderText .order-choice.is-correct .order-verdict {
+  background: var(--green)
+}
+
+#orderText.is-wrong .order-verdict {
+  background: #ff705a;
+  color: #fff
+}
+
+#orderText.is-correct .order-verdict::before,
+#orderText .order-choice.is-correct .order-verdict::before {
+  content: "✓"
+}
+
+#orderText.is-wrong .order-verdict::before {
+  content: "×"
+}
+
+#orderText.is-correct .food-thumb,
+#orderText .order-choice.is-correct .food-thumb {
+  border-color: var(--green)
+}
+
+#orderText.is-wrong .food-thumb {
+  border-color: #ff705a
+}
+
 #orderText.order-list {
   width: 100%;
   align-items: stretch;
@@ -2050,7 +2135,7 @@ footer>a:last-child {
   flex: 0 0 38px
 }
 
-#orderText .order-choice>span {
+#orderText .order-choice>span:last-child {
   color: #211b19;
   font-size: 13px;
   font-weight: 700;
@@ -2058,10 +2143,10 @@ footer>a:last-child {
 }
 
 #orderText .order-choice.is-done {
-  opacity: .55
+  opacity: .72
 }
 
-#orderText .order-choice.is-done>span {
+#orderText .order-choice.is-done>span:last-child {
   text-decoration: line-through
 }
 

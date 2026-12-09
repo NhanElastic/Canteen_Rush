@@ -81,7 +81,7 @@
               <div class="patience-row"><span>KHÁCH ĐANG CHỜ</span><div class="patience-track"><i id="gamePatience"></i></div><b id="patienceTime">—</b></div>
               <div class="game-actions"><button class="btn btn-primary" id="startGame">▶ BẮT ĐẦU CHƠI</button><button class="btn btn-outline" id="endGame" disabled>KẾT THÚC</button></div>
               <div class="game-mode-control"><button class="btn btn-outline" id="toggleOrderMode" type="button" aria-pressed="true">🍽️ CHẾ ĐỘ 2 MÓN: BẬT</button><p id="orderModeHint">Trong 2 món, hãy nói món có trong thực đơn.</p></div>
-              <p class="game-message" id="gameMessage" aria-live="polite">Bật microphone để sẵn sàng nhận đơn hàng bằng giọng nói.</p>
+              <p class="game-message" id="gameMessage" aria-live="polite" aria-atomic="true">Bật microphone để sẵn sàng nhận đơn hàng bằng giọng nói.</p>
             </div>
             <aside class="voice-console">
               <div class="console-head"><span>🎙 VOICE CONSOLE</span><span id="micState">MIC OFF</span></div>
@@ -128,7 +128,7 @@
       <div class="steps">
         <article><b>01</b><div class="step-emoji">🎙️</div><h3>Bật microphone</h3><p>Mở website bằng HTTPS, bật microphone và cấp quyền thu âm. Giữ nút “GIỮ ĐỂ NÓI” hoặc phím Space khi nói; thả ra để gửi.</p><small>ALLOW MICROPHONE</small></article>
         <article><b>02</b><div class="step-emoji">🗣️</div><h3>Hô đúng từ khóa</h3><p>Đưa miệng cách micro khoảng 15–30 cm. Nói rõ “Bánh mì”, “Bún chả”, “Coca”, “Cơm tấm”, “Gà rán”, “Gỏi cuốn”, “Không có”, “Miến gà”, “Nem rán”, “Pepsi” hoặc “Trà đá”.</p><small>SPEAK CLEARLY</small></article>
-        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Trong game, gọi món đúng yêu cầu trước khi thanh kiên nhẫn của khách cạn. Game chọn lớp có xác suất cao nhất để đối chiếu với đơn.</p><small>BEAT THE RUSH</small></article>
+        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Ở chế độ 2 món, hãy gọi món có trong thực đơn; ở chế độ 1 món, gọi đúng món khách yêu cầu hoặc nói “Không có” nếu món nằm ngoài thực đơn.</p><small>BEAT THE RUSH</small></article>
       </div>
       <div class="tip-box"><span>✦</span><div><b>PRO TIPS — GIÚP AI NGHE CHÍNH XÁC HƠN</b><p>Giữ khoảng cách ổn định · Tránh nói chồng từ · Hạn chế tiếng ồn nền · Không che micro · Nói đủ âm đầu và thanh điệu.</p></div></div>
     </section>

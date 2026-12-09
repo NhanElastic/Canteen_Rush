@@ -4,3 +4,58 @@
 @media(max-width:900px){.topbar nav{gap:13px}.topbar nav a{font-size:9px}.hero{min-height:600px}.hero-visual{transform:scale(.88)}.about-layout{grid-template-columns:1fr}.about-feature{min-height:290px}.game-layout{grid-template-columns:1fr .72fr}.test-layout{grid-template-columns:1fr 210px}}
 @media(max-width:680px){html{scroll-padding-top:68px}.wrap{width:calc(100% - 32px)}.section{padding-block:72px}.topbar{height:66px;padding-inline:16px}.menu-toggle{display:block;order:3}.topbar nav{display:none;position:absolute;top:66px;left:0;right:0;background:#17171d;padding:10px 20px 18px;flex-direction:column;gap:0;border-bottom:1px solid var(--line)}.topbar nav.open{display:flex}.topbar nav a{font-size:11px;padding:12px 0;border-bottom:1px solid var(--line)}.header-cta{margin-left:auto;margin-right:17px;font-size:8px}.brand{font-size:11px}.brand-logo{width:34px;height:34px}.hero{display:flex;flex-direction:column;align-items:flex-start;padding-block:68px 85px;min-height:unset}.hero h1{font-size:clamp(46px,13vw,66px);letter-spacing:-2.8px;margin:20px 0}.hero-lead{font-size:11px}.hero-buttons .btn{font-size:9px;padding-inline:14px}.hero-visual{width:100%;height:340px;transform:scale(.82);transform-origin:center;margin:-5px auto -12px}.hero-metrics{gap:12px;margin-top:28px}.hero-metrics strong{font-size:15px}.hero-metrics span{font-size:6px}.scroll{bottom:22px}.section-title{display:block;margin-bottom:27px}.section-title h2{font-size:31px}.section-title>p{font-size:10px;margin-top:12px}.value-cards{gap:9px}.value-cards article{padding:15px}.value-cards h3{font-size:11px}.value-cards p{font-size:9px}.about-feature{padding:23px}.about-feature h3{font-size:27px}.audience{justify-content:center;gap:11px}.audience span{width:100%;text-align:center}.audience b{font-size:7px}.mode-tabs{display:grid;grid-template-columns:1fr 1fr}.mode-tab{padding-inline:6px;font-size:7px;min-height:42px}.mode-panel{padding:12px}.game-layout,.test-layout{grid-template-columns:1fr}.game-screen{padding:10px}.canteen-scene{height:225px}.voice-console{padding:14px}.mic-orb{height:85px;width:85px;margin:15px auto 8px}.mic-orb span{font-size:32px}.game-actions .btn{flex:1;padding-inline:9px;font-size:7px}.game-hud{gap:19px}.game-hud strong{font-size:15px}.experience-foot{font-size:6px;gap:8px}.test-side{grid-template-columns:1fr 1fr}.test-side .side-card:first-child{grid-column:1/-1}.prob-row{grid-template-columns:90px 1fr 38px;font-size:8px}.test-controls{flex-wrap:wrap}.steps{grid-template-columns:1fr;gap:9px}.steps article{padding:18px}.step-emoji{margin:12px 0;font-size:33px}.steps p{min-height:0}.tip-box{padding:14px}.tip-box p{font-size:9px}.failure-grid{grid-template-columns:1fr}.failure-grid article{min-height:0;padding-block:17px}.results-note{align-items:flex-start;gap:10px}.results-note span{font-size:8px}.team-grid{grid-template-columns:1fr}.closing{padding-block:65px 75px}.closing h2{font-size:45px}footer{padding:20px 16px;flex-wrap:wrap}footer p{order:3;width:100%;text-align:center}}
 @media(max-width:370px){.hero-buttons .btn{width:100%}.hero-visual{transform:scale(.72);width:calc(100% + 40px);margin-inline:-20px}.hero-metrics{gap:8px}.hero-metrics strong{font-size:13px}.test-side{grid-template-columns:1fr}.test-side .side-card:first-child{grid-column:auto}.mode-tab{font-size:6px}.audience{gap:8px}}
+
+/* Credits Section */
+.credits-section{border-top:1px solid var(--line)}
+.credits-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.credit-card{display:flex;align-items:flex-start;gap:15px;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px;transition:.2s}
+.credit-card:hover{border-color:#ff713855;transform:translateY(-2px)}
+.credit-card small{font:700 7px var(--display);letter-spacing:1px;color:var(--orange)}
+.credit-card h3{font:700 15px var(--display);margin:6px 0 8px;color:var(--white)}
+.credit-card p{font-size:10px;line-height:1.7;color:var(--muted);margin:0}
+.credits-note{display:flex;align-items:center;gap:17px;margin-top:15px;padding:16px 19px;background:#ff713811;border:1px solid #ff713833;border-radius:10px}
+.credits-note>b{font:800 12px var(--display);letter-spacing:1px;color:var(--orange);white-space:nowrap}
+.credits-note span{font-size:10px;line-height:1.7;color:#c6c0c7}
+.credits-note strong{color:var(--yellow)}
+
+@media(max-width:680px){
+  .credits-grid{grid-template-columns:1fr}
+  .credit-card{padding:17px}
+  .credits-note{flex-direction:column;align-items:flex-start;gap:8px;padding:14px}
+}
+/* Hiệu ứng lan tỏa sóng âm ở Hero */
+.sound-waves{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  pointer-events:none;
+  z-index:1;
+}
+.sound-waves span{
+  position:absolute;
+  width:220px;
+  height:220px;
+  border-radius:50%;
+  border:2px solid var(--orange);
+  box-shadow:0 0 24px #ff713833, inset 0 0 24px #ff71381a;
+  opacity:0;
+  animation:soundRipple 3.2s cubic-bezier(.15,.6,.35,1) infinite;
+}
+.sound-waves span:nth-child(2){
+  animation-delay:1.05s;
+}
+.sound-waves span:nth-child(3){
+  animation-delay:2.1s;
+}
+
+@keyframes soundRipple{
+  0%{
+    transform:scale(.65);
+    opacity:.75;
+  }
+  100%{
+    transform:scale(2.15);
+    opacity:0;
+  }
+}

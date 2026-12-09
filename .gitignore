@@ -38,3 +38,5 @@ training/tts_collected/
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+.vs/

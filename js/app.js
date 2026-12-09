@@ -44,7 +44,10 @@
     { label:"com_tam", spoken:"Cơm tấm", emoji:"🍱", inMenu:true },
     { label:"goi_cuon", spoken:"Gỏi cuốn", emoji:"🥬", inMenu:true },
     { label:"mien_ga", spoken:"Miến gà", emoji:"🍜", inMenu:true },
-    { label:"tra_da", spoken:"Trà đá", emoji:"🧋", inMenu:true }
+    { label:"tra_da", spoken:"Trà đá", emoji:"🧋", inMenu:true },
+    { label:"pepsi", spoken:"Pepsi", emoji:"🥤", inMenu:true },
+    { label:"ga_ran", spoken:"Gà rán", emoji:"🍗", inMenu:true },
+    { label:"nem_ran", spoken:"Nem rán", emoji:"🥟", inMenu:true },
   ];
   const OUTSIDE_MENU = [
     { label:"pho", spoken:"Phở bò", emoji:"🍲", inMenu:false },
@@ -52,9 +55,8 @@
     { label:"bun_rieu", spoken:"Bún riêu", emoji:"🍲", inMenu:false },
     { label:"hu_tieu", spoken:"Hủ tiếu", emoji:"🍜", inMenu:false },
     { label:"banh_xeo", spoken:"Bánh xèo", emoji:"🥞", inMenu:false },
-    { label:"pepsi", spoken:"Pepsi", emoji:"🥤", inMenu:true },
-    { label:"ga_ran", spoken:"Gà rán", emoji:"🍗", inMenu:true },
-    { label:"nem_ran", spoken:"Nem rán", emoji:"🥟", inMenu:true },
+    { label:"sinh_to", spoken:"Sinh tố", emoji:"🍹", inMenu:false },
+    { label:"nuoc_ep", spoken:"Nước ép", emoji:"🧃", inMenu:false },
   ];
 
   function setText(id, value) { const el=$(id); if(el) el.textContent=value; }
@@ -558,7 +560,8 @@
     setText("lastConfidence",`${(confidence*100).toFixed(1)}% confidence`);
     renderProbabilities(probs);
 
-    if(confidence>=C.confidenceThreshold && label!==C.unknownLabel) {
+    const isSingleOrderGame = state.game.active && state.game.order && !Array.isArray(state.game.order);
+    if((confidence>=C.confidenceThreshold || isSingleOrderGame) && label!==C.unknownLabel) {
       handleGameDetection(label,confidence);
     }
   }

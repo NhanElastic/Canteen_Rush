@@ -12,7 +12,6 @@
   const MIC_FX = new URLSearchParams(location.search).get("fx") === "off"
     ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     : C.micFx;
-  const WRONG_CONFIDENCE = C.wrongConfidence;
   // Chế độ nhấn để nói là mặc định. Đặt pushToTalk:false trong config, hoặc mở trang
   // với ?vad=auto để dùng VAD tự động như trước.
   const PTT = C.pushToTalk !== false && new URLSearchParams(location.search).get("vad") !== "auto";
@@ -579,8 +578,7 @@
     setText("lastConfidence", `${(confidence * 100).toFixed(1)}% confidence`);
     renderProbabilities(probs);
 
-    const isSingleOrderGame = state.game.active && state.game.order && !Array.isArray(state.game.order);
-    if ((confidence >= C.confidenceThreshold || isSingleOrderGame) && label !== C.unknownLabel) {
+    if (state.game.active && label !== C.unknownLabel) {
       handleGameDetection(label, confidence);
     }
   }
@@ -654,8 +652,7 @@
       setText("score", String(g.score).padStart(3, "0")); setText("combo", "x" + g.combo);
       setText("gameMessage", `Chính xác! ${g.order.inMenu ? "Đã nhận đơn" : "Đã từ chối món ngoài menu"} · ${(confidence * 100).toFixed(1)}%`);
       g.order = null; setTimeout(() => { if (g.active) nextOrder(); }, 500);
-    } else if ((label === C.rejectLabel || GAME_MENU.some(x => x.label === label)) && confidence >= WRONG_CONFIDENCE) {
-      // Nhận sai chỉ bị tính lỗi khi model rất chắc chắn.
+    } else if (label === C.rejectLabel || GAME_MENU.some(x => x.label === label)) {
       failOrder("Chưa đúng yêu cầu của khách. Mất combo!");
     }
   }

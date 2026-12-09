@@ -25,11 +25,6 @@ window.CANTEEN_RUSH_CONFIG = {
   // Tín hiệu vẫn nhỏ: tăng lên 3-4. Bắt nhầm tiếng ồn: giảm về 1-1.5.
   micGain: 2,
 
-  // Ngưỡng khởi đầu; cần hiệu chỉnh bằng audio thực tế.
-  confidenceThreshold: 0.60,
-  // Nhận sai món chỉ bị trừ mạng khi model rất chắc chắn.
-  wrongConfidence: 0.85,
-
   // Phát hiện câu nói (VAD), đơn vị giây.
   vad: {
     silenceDuration: 0.3,      // im lặng bao lâu thì coi là nói xong

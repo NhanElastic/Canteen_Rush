@@ -26,7 +26,7 @@ Website tải ONNX Runtime Web và Google Fonts từ CDN nên cần kết nối 
 
 - Push-to-talk được bật mặc định. Đặt `pushToTalk: false` trong `js/config.js` hoặc thêm `?vad=auto` vào URL để dùng VAD tự động.
 - Thêm `?fx=off` vào URL để tắt echo cancellation, noise suppression và auto gain control của trình duyệt khi cần kiểm thử.
-- Ngưỡng nhận diện game và ngưỡng tính lỗi được cấu hình trong `js/config.js` (`confidenceThreshold` và `wrongConfidence`).
+- Trong game, lớp có xác suất cao nhất được đối chiếu trực tiếp với đơn; không đặt ngưỡng confidence để xác nhận hoặc tính lỗi. Lớp `unknown` được bỏ qua.
 
 ## Nhãn của model
 

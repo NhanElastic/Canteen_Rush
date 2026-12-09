@@ -30,7 +30,7 @@
         <h1>NGHE NHANH.<br><span class="orange-text">GỌI ĐÚNG.</span><br>PHỤC VỤ KỊP!</h1>
         <p class="hero-lead">Giờ cao điểm đã đến! Khách đang xếp hàng và bạn là nhân viên phục vụ duy nhất. Lắng nghe yêu cầu, dùng giọng nói để gọi món — AI sẽ nhận diện ngay trên thiết bị của bạn.</p>
         <div class="hero-buttons"><a class="btn btn-primary" href="#experience">BẮT ĐẦU CA LÀM <b>→</b></a><a class="btn btn-outline" href="#about">TÌM HIỂU DỰ ÁN</a></div>
-        <div class="hero-metrics"><div><strong>1.2s</strong><span>KHUNG ÂM THANH</span></div><i></i><div><strong>60%</strong><span>NGƯỠNG XÁC NHẬN</span></div><i></i><div><strong>ON-DEVICE</strong><span>AI INFERENCE</span></div></div>
+        <div class="hero-metrics"><div><strong>1.2s</strong><span>KHUNG ÂM THANH</span></div><i></i><div><strong>TOP-1</strong><span>CHỌN XÁC SUẤT CAO NHẤT</span></div><i></i><div><strong>ON-DEVICE</strong><span>AI INFERENCE</span></div></div>
       </div>
       <div class="hero-visual">
         <div class="sound-waves" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -114,9 +114,8 @@
                 <div class="prob-row"><span>tra_da</span><div><i></i></div><b>—</b></div>
                 <div class="prob-row"><span>unknown</span><div><i></i></div><b>—</b></div>
               </div>
-              <div class="threshold"><span>CONFIDENCE THRESHOLD</span><strong>60%</strong><div class="threshold-track"><i></i></div></div>
             </div>
-            <aside class="test-side"><div class="side-card"><small>MODEL STATUS</small><strong id="modelStatus">NOT LOADED</strong><p id="modelMessage">Đang chờ tải model ONNX.</p></div><div class="side-card"><small>INPUT SPECIFICATION</small><ul><li>Mono · 16,000 Hz</li><li>1.2 seconds / 19,200 samples</li><li>Raw waveform input · [1, 19200]</li><li>Internal Log-Mel · 64 bands</li><li>Inference every 250 ms</li></ul></div><div class="side-card"><small>DETECTION RULE</small><strong>≥ 60%</strong><p>Chỉ xác nhận từ khóa khi xác suất dự đoán đạt ngưỡng. “khong_co” dùng cho câu từ chối; “unknown” dùng cho từ/cụm từ ngoài các lớp đã học.</p></div></aside>
+            <aside class="test-side"><div class="side-card"><small>MODEL STATUS</small><strong id="modelStatus">NOT LOADED</strong><p id="modelMessage">Đang chờ tải model ONNX.</p></div><div class="side-card"><small>INPUT SPECIFICATION</small><ul><li>Mono · 16,000 Hz</li><li>1.2 seconds / 19,200 samples</li><li>Raw waveform input · [1, 19200]</li><li>Internal Log-Mel · 64 bands</li><li>Inference every 250 ms</li></ul></div><div class="side-card"><small>DETECTION RULE</small><strong>TOP-1</strong><p>Game so sánh lớp có xác suất cao nhất với yêu cầu hiện tại, không dùng ngưỡng confidence. “khong_co” dùng để từ chối món ngoài menu; “unknown” được bỏ qua.</p></div></aside>
           </div>
         </section>
         <div class="experience-foot"><span>ONNX RUNTIME WEB · WASM</span><span>YOUR AUDIO STAYS ON DEVICE</span></div>
@@ -128,7 +127,7 @@
       <div class="steps">
         <article><b>01</b><div class="step-emoji">🎙️</div><h3>Bật microphone</h3><p>Mở website bằng HTTPS, nhấn bật microphone và cấp quyền thu âm cho trình duyệt.</p><small>ALLOW MICROPHONE</small></article>
         <article><b>02</b><div class="step-emoji">🗣️</div><h3>Hô đúng từ khóa</h3><p>Đưa miệng cách micro khoảng 15–30 cm. Nói rõ “Bánh mì”, “Bún chả”, “Coca”, “Cơm tấm”, “Gà rán”, “Gỏi cuốn”, “Không có”, “Miến gà”, “Nem rán”, “Pepsi” hoặc “Trà đá”.</p><small>SPEAK CLEARLY</small></article>
-        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Trong game, gọi món đúng yêu cầu trước khi thanh kiên nhẫn của khách cạn. Đạt confidence từ 60% để được xác nhận.</p><small>BEAT THE RUSH</small></article>
+        <article><b>03</b><div class="step-emoji">⚡</div><h3>Phản xạ thật nhanh</h3><p>Trong game, gọi món đúng yêu cầu trước khi thanh kiên nhẫn của khách cạn. Game chọn lớp có xác suất cao nhất để đối chiếu với đơn.</p><small>BEAT THE RUSH</small></article>
       </div>
       <div class="tip-box"><span>✦</span><div><b>PRO TIPS — GIÚP AI NGHE CHÍNH XÁC HƠN</b><p>Giữ khoảng cách ổn định · Tránh nói chồng từ · Hạn chế tiếng ồn nền · Không che micro · Nói đủ âm đầu và thanh điệu.</p></div></div>
     </section>

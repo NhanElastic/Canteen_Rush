@@ -8,6 +8,7 @@ import librosa
 import numpy as np
 import torch
 import torch.nn as nn
+import subprocess
 
 import subprocess
 import soundfile as sf
@@ -21,6 +22,20 @@ from training.config import (
     SEED,
     VALID_EXTS,
 )
+
+def convert_to_wav_16k(src: Path, dst: Path):
+    """Chuyển mọi định dạng (wav, m4a, mp3, ogg, flac, aac) về WAV 16 kHz mono."""
+    try:
+        subprocess.run(
+            ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(src),
+             "-ac", "1", "-ar", str(SAMPLE_RATE), str(dst)],
+            check=True,
+        )
+    except FileNotFoundError:
+        raise RuntimeError("Không tìm thấy ffmpeg. Hãy cài ffmpeg rồi chạy lại.")
+    except subprocess.CalledProcessError:
+        dst.unlink(missing_ok=True)  # xóa file dở dang do ffmpeg để lại
+        raise
 
 
 def split_audio_dataset(
@@ -43,9 +58,9 @@ def split_audio_dataset(
         print(f"Không tìm thấy thư mục lớp trong '{source_dir}'.")
         return
 
-    total_train, total_val = 0, 0
-    print(f"{'Lớp (Class)':<18} | {'Tổng':>5} | {'Train (80%)':>11} | {'Val (20%)':>9}")
-    print("-" * 54)
+    total_all, total_train, total_val, total_bad = 0, 0, 0, 0
+    print(f"{'Lớp (Class)':<18} | {'Tổng':>5} | {'Train (80%)':>11} | {'Val (20%)':>9} | {'Lỗi':>4}")
+    print("-" * 60)
 
     for class_dir in class_dirs:
         class_name = class_dir.name
@@ -54,7 +69,7 @@ def split_audio_dataset(
         )
 
         if not files:
-            print(f"{class_name:<18} | {'0':>5} | {'0':>11} | {'0':>9}  (Trống)")
+            print(f"{class_name:<18} | {'0':>5} | {'0':>11} | {'0':>9} | {'0':>4}  (Trống)")
             continue
 
         random.shuffle(files)
@@ -62,22 +77,31 @@ def split_audio_dataset(
         if split_index == len(files) and len(files) > 1:
             split_index -= 1
 
-        train_files = files[:split_index]
-        val_files = files[split_index:]
+        subsets = {"train": files[:split_index], "val": files[split_index:]}
+        ok = {"train": 0, "val": 0}
+        bad = 0
 
-        for subset_name, subset_files in [("train", train_files), ("val", val_files)]:
+        for subset_name, subset_files in subsets.items():
             subset_dir = output_dir / subset_name / class_name
             subset_dir.mkdir(parents=True, exist_ok=True)
-            for i, src_file in enumerate(subset_files, start=1):
-                safe_name = f"{class_name}_{i:03d}{src_file.suffix.lower()}"
-                shutil.copy2(src_file, subset_dir / safe_name)
+            for src_file in subset_files:
+                # Đặt tên theo số file đã chuyển thành công, không bị hở số
+                safe_name = f"{class_name}_{ok[subset_name] + 1:03d}.wav"
+                try:
+                    convert_to_wav_16k(src_file, subset_dir / safe_name)
+                    ok[subset_name] += 1
+                except subprocess.CalledProcessError:
+                    bad += 1
+                    print(f"Bỏ qua file lỗi: {src_file}")
 
-        total_train += len(train_files)
-        total_val += len(val_files)
-        print(f"{class_name:<18} | {len(files):>5} | {len(train_files):>11} | {len(val_files):>9}")
+        total_all += len(files)
+        total_train += ok["train"]
+        total_val += ok["val"]
+        total_bad += bad
+        print(f"{class_name:<18} | {len(files):>5} | {ok['train']:>11} | {ok['val']:>9} | {bad:>4}")
 
-    print("-" * 54)
-    print(f"{'Tổng cộng (Total)':<18} | {total_train + total_val:>5} | {total_train:>11} | {total_val:>9}")
+    print("-" * 60)
+    print(f"{'Tổng cộng (Total)':<18} | {total_all:>5} | {total_train:>11} | {total_val:>9} | {total_bad:>4}")
 
 def load_and_trim_audio(file_path, is_unknown=False):
     file_path = Path(file_path)

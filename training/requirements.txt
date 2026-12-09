@@ -1,7 +1,9 @@
 torch 
 torchvision 
 librosa 
-soundfile 
+soundfile
+scipy
+edge-tts 
 onnx 
 onnxscript 
 onnxruntime 

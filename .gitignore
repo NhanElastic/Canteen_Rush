@@ -28,6 +28,9 @@ training/checkpoints/
 training/outputs/
 training/runs/
 training/data/
+training/raw_collected/
+training/raw_audio/
+training/tts_collected/
 
 # OS and editor files
 .DS_Store

@@ -795,4 +795,159 @@
   window.addEventListener("beforeunload", stopMicrophone);
   // Tải model sớm để panel test hiện trạng thái sẵn sàng.
   loadModel().catch(err => console.warn("Model not ready yet:", err.message));
+
+  // =====================================================================
+  // TÍNH NĂNG MỞ RỘNG: 2 MÓN (1 THẬT + 1 FAKE) · ĐỌC ĐÚNG MÓN THẬT QUA KHÁCH
+  // =====================================================================
+  let isDoubleOrderMode = true;
+
+  // 1. Chọn ngẫu nhiên 1 món thật (trong menu) + 1 món fake (ngoài menu) và đảo vị trí
+  function chooseDoubleOrder() {
+    const realItem = GAME_MENU[Math.floor(Math.random() * GAME_MENU.length)];
+    const fakeItem = OUTSIDE_MENU[Math.floor(Math.random() * OUTSIDE_MENU.length)];
+    const pair = Math.random() < 0.5 ? [realItem, fakeItem] : [fakeItem, realItem];
+    return pair.map(item => ({ item, done: false }));
+  }
+
+  // 2. Hiển thị 2 món lên bong bóng thoại (không note gợi ý lộ đáp án)
+  function renderDoubleOrderUI() {
+    const g = state.game;
+    const orderTextEl = $("orderText");
+    const orderHintEl = $("orderHint");
+    if (!orderTextEl || !orderHintEl || !Array.isArray(g.order)) return;
+
+    orderTextEl.innerHTML = g.order.map(entry => {
+      const icon = entry.done ? "✅" : "⏳";
+      const style = entry.done
+        ? "text-decoration:line-through;opacity:0.55;color:#2e7d32;font-weight:700;"
+        : "";
+      return `<div style="font-size:13px;margin:4px 0;${style}">${icon} ${entry.item.emoji} ${entry.item.spoken}</div>`;
+    }).join("");
+
+    orderHintEl.textContent = g.order.some(x => x.done)
+      ? "CHÍNH XÁC! ĐANG CHUYỂN KHÁCH..."
+      : "CHỌN VÀ ĐỌC ĐÚNG MÓN CÓ TRONG THỰC ĐƠN";
+  }
+
+  // 3. Tạo lượt khách mới với 2 món
+  function nextDoubleOrder() {
+    const g = state.game;
+    if (!g.active) return;
+    g.order = chooseDoubleOrder();
+    state.orderVersion++;
+    state.lastGameAction = 0; // Reset bộ đếm để nói ngay khi khách mới tới vẫn nhận
+    g.patienceMax = Math.max(4.0, 5.5 - Math.floor(g.score / 50) * 0.25);
+    g.patience = g.patienceMax;
+    g.lastTick = performance.now();
+    setText("customerAvatar", ["🧑🏻", "👩🏻", "🧔🏻", "👩🏽"][Math.floor(Math.random() * 4)]);
+    renderDoubleOrderUI();
+    updatePatience();
+  }
+
+  // 4. Xử lý khi đọc đúng món thật -> tự động qua khách khác
+  function handleDoubleOrderDetection(label, confidence) {
+    const g = state.game;
+    if (!g.active || !Array.isArray(g.order)) return;
+    if (performance.now() - state.lastGameAction < 450) return;
+
+    const realEntry = g.order.find(entry => entry.item.inMenu);
+    if (!realEntry) return;
+
+    if (label === realEntry.item.label) {
+      state.lastGameAction = performance.now();
+      realEntry.done = true;
+      renderDoubleOrderUI();
+
+      g.combo++;
+      g.score += 12 + g.combo * 2;
+      setText("score", String(g.score).padStart(3, "0"));
+      setText("combo", "x" + g.combo);
+      setText("gameMessage", `Chính xác! Đã nhận "${realEntry.item.spoken}" · ${(confidence * 100).toFixed(1)}%`);
+
+      g.order = null;
+      setTimeout(() => { if (g.active) nextOrder(); }, 500);
+      return;
+    }
+
+    if ((label === C.rejectLabel || GAME_MENU.some(x => x.label === label)) && confidence >= WRONG_CONFIDENCE) {
+      failOrder("Chưa đúng món thật khách yêu cầu! Mất combo.");
+    }
+  }
+
+  // 5. Mở rộng nhận diện: bắt nhạy món thật (>= 25%) & ép món fake về "unknown"
+  const _baseUpdateDetection = updateDetection;
+
+  updateDetection = function (probs) {
+    const bestIndex = probs.indexOf(Math.max(...probs));
+    const label = state.labels[bestIndex];
+    const confidence = probs[bestIndex] || 0;
+
+    if (!state.game.active || !isDoubleOrderMode || !Array.isArray(state.game.order)) {
+      return _baseUpdateDetection(probs);
+    }
+
+    const realEntry = state.game.order.find(e => e.item.inMenu);
+    const realIdx = realEntry ? state.labels.indexOf(realEntry.item.label) : -1;
+    const realProb = realIdx >= 0 ? (probs[realIdx] || 0) : 0;
+
+    // Nếu AI đoán đúng món thật (dù dưới ngưỡng 60% cũ) -> xác nhận và qua khách luôn
+    if (realEntry && ((label === realEntry.item.label && confidence >= 0.25) || realProb >= 0.35)) {
+      const acceptedConf = Math.max(confidence, realProb);
+      state.latest = { label: realEntry.item.label, confidence: acceptedConf, probs };
+      setText("lastLabel", realEntry.item.label);
+      setText("lastConfidence", `${(acceptedConf * 100).toFixed(1)}% confidence`);
+      renderProbabilities(probs);
+      handleDoubleOrderDetection(realEntry.item.label, acceptedConf);
+      return;
+    }
+
+    // Đọc tên món fake -> hiển thị unknown, giữ nguyên khách hiện tại
+    if (label === C.unknownLabel || confidence < WRONG_CONFIDENCE) {
+      const unknownIdx = state.labels.indexOf(C.unknownLabel);
+      const displayConf = unknownIdx >= 0 && probs[unknownIdx] > 0 ? probs[unknownIdx] : confidence;
+
+      state.latest = { label: C.unknownLabel, confidence: displayConf, probs };
+      setText("lastLabel", C.unknownLabel);
+      setText("lastConfidence", `${(displayConf * 100).toFixed(1)}% · unknown`);
+      renderProbabilities(probs);
+      setText("gameMessage", `AI nghe: unknown (Đây là món fake — hãy chọn đọc món thật!)`);
+      return;
+    }
+
+    return _baseUpdateDetection(probs);
+  };
+
+  // 6. Nút chuyển đổi chế độ 2 món / 1 món
+  function setupDoubleModeToggle() {
+    const actions = document.querySelector(".game-actions");
+    if (!actions || $("toggleDoubleMode")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "toggleDoubleMode";
+    btn.type = "button";
+    btn.className = "btn btn-outline";
+    btn.textContent = "🔥 CHẾ ĐỘ 2 MÓN: BẬT";
+    btn.addEventListener("click", () => {
+      isDoubleOrderMode = !isDoubleOrderMode;
+      btn.textContent = isDoubleOrderMode ? "🔥 CHẾ ĐỘ 2 MÓN: BẬT" : "🍽️ CHẾ ĐỘ 1 MÓN";
+      if (state.game.active) nextOrder();
+    });
+    actions.appendChild(btn);
+  }
+
+  // 7. Bọc hàm gốc để tự chuyển luồng
+  const _baseNextOrder = nextOrder;
+  const _baseHandleGameDetection = handleGameDetection;
+
+  nextOrder = function () {
+    if (isDoubleOrderMode) return nextDoubleOrder();
+    return _baseNextOrder();
+  };
+
+  handleGameDetection = function (label, confidence) {
+    if (isDoubleOrderMode) return handleDoubleOrderDetection(label, confidence);
+    return _baseHandleGameDetection(label, confidence);
+  };
+
+  setupDoubleModeToggle();
 })();

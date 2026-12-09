@@ -25,7 +25,7 @@ class DSConvBlock(nn.Module):
 class DSCNN(nn.Module):
     def __init__(self, num_classes: int, channels: int = 128):
         super().__init__()
-        self.frontend = LogMelExtractor()
+        self.frontend = LogMelExtractor(use_inst_norm=True)
         self.spec_aug = SpecAugment()
         self.stem = nn.Sequential(
             nn.Conv2d(1, channels, kernel_size=(4, 10), stride=(2, 2), padding=(1, 4), bias=False),

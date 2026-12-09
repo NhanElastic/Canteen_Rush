@@ -15,7 +15,6 @@ class CanteenAudioDataset(Dataset):
         self.is_train = is_train
         self.file_paths = []
         self.samples: list[tuple[np.ndarray, int, bool]] = []
-        self.noise_pool: list[np.ndarray] = []
 
         for cls_name in class_names:
             cls_dir = split_dir / cls_name
@@ -29,31 +28,25 @@ class CanteenAudioDataset(Dataset):
                 wav = load_and_trim_audio(audio_file, is_unknown=is_unknown)
                 if wav is None:
                     continue
-                if is_unknown:
-                    self.noise_pool.append(wav)
                 self.samples.append((wav, self.class_to_idx[cls_name], is_unknown))
 
     def __len__(self):
         return len(self.samples)
 
     def _augment(self, chunk: np.ndarray, is_unknown: bool) -> np.ndarray:
-        # Dữ liệu đã thu có tiếng ồn nên chỉ trộn thêm nhiễu nhẹ 25% để tránh chồng ồn
-        if not is_unknown and self.noise_pool and random.random() < 0.25:
-            noise = fit_to_window(random.choice(self.noise_pool), is_unknown=True, is_train=True)
-            snr_db = random.uniform(12, 25)
-            sig_p = float(np.mean(chunk ** 2)) + 1e-10
-            noi_p = float(np.mean(noise ** 2)) + 1e-10
-            scale = np.sqrt(sig_p / (noi_p * 10 ** (snr_db / 10)))
-            chunk = chunk + noise * scale
+        chunk = chunk * random.uniform(0.7, 1.3)
 
         if random.random() < 0.5:
-            peak = float(np.abs(chunk).max()) + 1e-6
-            chunk = chunk + np.random.normal(0.0, peak * random.uniform(0.002, 0.015), size=NUM_SAMPLES).astype(np.float32)
+            noise_std = random.uniform(0.001, 0.005)
+            noise = np.random.normal(
+                0.0,
+                noise_std,
+                size=chunk.shape
+            ).astype(np.float32)
 
-        peak = float(np.abs(chunk).max())
-        if peak > 1.0:
-            chunk = chunk / peak
-        return chunk.astype(np.float32)
+            chunk = chunk + noise
+
+        return np.clip(chunk, -1.0, 1.0).astype(np.float32)
 
     def __getitem__(self, index: int):
         wav, label, is_unknown = self.samples[index]

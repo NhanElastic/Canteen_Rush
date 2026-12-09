@@ -11,6 +11,9 @@ import torch
 import torch.nn as nn
 from scipy import signal
 
+import subprocess
+import soundfile as sf
+
 from training.config import (
     DATA_ROOT,
     EXPORT_DIR,
@@ -106,45 +109,94 @@ def split_audio_dataset(
     print("-" * 60)
     print(f"{'Tổng cộng (Total)':<18} | {total_all:>5} | {total_train:>11} | {total_val:>9} | {total_bad:>4}")
 
-def load_and_trim_audio(file_path: Path, is_unknown: bool = False) -> np.ndarray | None:
-    wav, _ = librosa.load(file_path, sr=SAMPLE_RATE, mono=True)
-    if len(wav) < 1600:
+def load_and_trim_audio(file_path, is_unknown=False):
+    file_path = Path(file_path)
+    try:
+        try:
+            wav, sr = sf.read(
+                str(file_path),
+                dtype="float32",
+                always_2d=False,
+            )
+            if wav.ndim == 2:
+                wav = wav.mean(axis=1)
+            if sr != SAMPLE_RATE:
+                wav = librosa.resample(
+                    wav,
+                    orig_sr=sr,
+                    target_sr=SAMPLE_RATE,
+                )
+
+        except Exception:
+            result = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v", "error",
+                    "-i", str(file_path),
+                    "-f", "f32le",
+                    "-acodec", "pcm_f32le",
+                    "-ac", "1",
+                    "-ar", str(SAMPLE_RATE),
+                    "pipe:1",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=True,
+            )
+            wav = np.frombuffer(
+                result.stdout,
+                dtype="<f4",
+            ).copy()
+        if len(wav) < 1600:
+            return None
+        if not is_unknown:
+            wav, _ = librosa.effects.trim(
+                wav,
+                top_db=25,
+            )
+        if len(wav) < 1600:
+            return None
+        return wav.astype(np.float32)
+    except Exception as e:
+        print(f"[WARNING] Cannot load {file_path}: {e}")
         return None
 
-# Lọc thông cao 120 Hz trước khi trim để tiếng quạt trầm không làm sai biên cắt
-    wav = apply_highpass_filter(wav, cutoff_hz=120.0, sr=SAMPLE_RATE)
 
-    if not is_unknown:
-        # Hạ top_db từ 35 xuống 24 để cắt chuẩn giọng nói giữa nền căn tin ồn
-        _, (start, end) = librosa.effects.trim(wav, top_db=24)
-        pad = int(0.1 * SAMPLE_RATE)
-        start = max(0, start - pad)
-        end = min(len(wav), end + pad)
-        if end - start >= 1600:
-            wav = wav[start:end]
 
-    return wav.astype(np.float32)
+def fit_to_window(
+    wav: np.ndarray,
+    is_unknown: bool = False,
+    is_train: bool = False
+) -> np.ndarray:
 
-def _noise_fill(peak: float, is_train: bool) -> np.ndarray:
-    rel = random.uniform(0.005, 0.03) if is_train else 0.015
-    return (np.random.randn(NUM_SAMPLES) * peak * rel).astype(np.float32)
+    wav = np.asarray(wav, dtype=np.float32)
 
-def fit_to_window(wav: np.ndarray, is_unknown: bool = False, is_train: bool = False) -> np.ndarray:
+    if len(wav) == 0:
+        return np.zeros(NUM_SAMPLES, dtype=np.float32)
+
     if len(wav) >= NUM_SAMPLES:
         slack = len(wav) - NUM_SAMPLES
-        if is_unknown:
-            start = random.randint(0, slack) if is_train else 0
+
+        if is_train:
+            start = random.randint(0, slack)
         else:
-            # Lệch về cuối: phần quyết định của cụm nằm ở cuối
-            start = random.randint(slack // 2, slack) if is_train else slack // 2
+            start = slack // 2
+
         return wav[start:start + NUM_SAMPLES].copy()
 
-    peak = float(np.abs(wav).max()) + 1e-6
-    out = _noise_fill(peak, is_train)
+    out = np.zeros(NUM_SAMPLES, dtype=np.float32)
+
     max_offset = NUM_SAMPLES - len(wav)
-    offset = random.randint(0, max_offset) if is_train else max_offset // 2
+
+    if is_train:
+        offset = random.randint(0, max_offset)
+    else:
+        offset = max_offset // 2
+
     out[offset:offset + len(wav)] = wav
+
     return out
+
 
 def set_seed(seed: int):
     random.seed(seed)

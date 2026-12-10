@@ -45,7 +45,6 @@
     { label: "goi_cuon", spoken: "Gỏi cuốn", img: "images/goi_cuon.jpg", inMenu: true },
     { label: "mien_ga", spoken: "Miến gà", img: "images/mien_ga.jpg", inMenu: true },
     { label: "nem_ran", spoken: "Nem rán", img: "images/nem_ran.jpg", inMenu: true },
-    { label: "pepsi", spoken: "Pepsi", img: "images/pepsi.jpg", inMenu: true },
     { label: "tra_da", spoken: "Trà đá", img: "images/tra_da.jpg", inMenu: true }
   ];
 
@@ -54,7 +53,8 @@
     { label: "ca_phe", spoken: "Cà phê sữa", img: "images/ca_phe.jpg", inMenu: false },
     { label: "bun_rieu", spoken: "Bún riêu", img: "images/bun_rieu.jpg", inMenu: false },
     { label: "hu_tieu", spoken: "Hủ tiếu", img: "images/hu_tieu.jpg", inMenu: false },
-    { label: "banh_xeo", spoken: "Bánh xèo", img: "images/banh_xeo.jpg", inMenu: false }
+    { label: "banh_xeo", spoken: "Bánh xèo", img: "images/banh_xeo.jpg", inMenu: false },
+    { label: "pepsi", spoken: "Pepsi", img: "images/pepsi.jpg", inMenu: true }
   ];
   let isDoubleOrderMode = true;
 
